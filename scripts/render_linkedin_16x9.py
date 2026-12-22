@@ -104,36 +104,39 @@ def synth_audio(path: Path):
         s = (np.sin(2 * np.pi * 523.25 * t) * 0.55 + np.sin(2 * np.pi * 659.25 * t) * 0.35 + np.sin(2 * np.pi * 1046.5 * t) * 0.2) * env * gain
         add(ts, s * 0.95, s)
 
-    # Nocturnal minimal chord arc matching website mood
+    # Nocturnal minimal chord arc matching website mood (synced to 8 live-animated scenes)
     chord(0.0, 3.3, [110.0, 164.81, 220.0, 261.63], 0.085)
-    chord(3.2, 3.3, [130.81, 196.0, 246.94, 293.66], 0.085)
-    chord(6.4, 4.5, [110.0, 164.81, 220.0, 329.63], 0.095)
-    chord(10.8, 4.3, [87.31, 130.81, 174.61, 220.0], 0.09)
-    chord(15.0, 4.7, [130.81, 196.0, 261.63, 329.63], 0.09)
-    chord(19.6, 3.7, [98.0, 146.83, 196.0, 246.94], 0.09)
-    chord(23.2, 3.3, [130.81, 196.0, 261.63, 329.63], 0.10)
-    chord(26.4, 3.6, [110.0, 164.81, 220.0, 329.63], 0.095)
+    chord(3.2, 3.7, [130.81, 196.0, 246.94, 293.66], 0.085)
+    chord(6.8, 4.7, [110.0, 164.81, 220.0, 329.63], 0.095)
+    chord(11.4, 4.7, [87.31, 130.81, 174.61, 220.0], 0.09)
+    chord(16.0, 4.5, [130.81, 196.0, 261.63, 329.63], 0.09)
+    chord(20.4, 3.5, [98.0, 146.83, 196.0, 246.94], 0.09)
+    chord(23.8, 3.3, [130.81, 196.0, 261.63, 329.63], 0.10)
+    chord(27.0, 3.0, [110.0, 164.81, 220.0, 329.63], 0.095)
 
     # Subtle 120 BPM pulse
     b = 3.2
-    while b < 26.4:
+    while b < 27.0:
         sub(b, gain=0.13, dur=0.18, f0=92.0, f1=44.0)
         b += 0.5
 
     # Transitions
-    for ts in [0.02, 1.65, 3.15, 6.35, 10.75, 14.95, 19.55, 23.15, 26.35]:
+    for ts in [0.02, 1.62, 3.16, 6.76, 11.36, 15.96, 20.36, 23.76, 26.96]:
         swoosh(ts, 0.30, 0.22)
-    for ts in [1.65, 3.2, 6.4, 10.8, 15.0, 19.6, 23.2, 26.4]:
+    for ts in [1.62, 3.2, 6.8, 11.4, 16.0, 20.4, 23.8, 27.0]:
         sub(ts, 0.34, 0.32)
 
-    # Safety stamp hits + terminal chip ticks + release chime
-    sub(11.25, 0.38, 0.24, 125.0, 38.0)
-    sub(11.80, 0.38, 0.24, 125.0, 38.0)
-    chime(12.35, 0.10)
+    # S2 cursor click + S4 Polkit stamp hits + S5 typing ticks + S7/S8 chimes
+    click(5.32, 0.18)
+    sub(11.75, 0.38, 0.24, 125.0, 38.0)
+    sub(13.05, 0.38, 0.24, 125.0, 38.0)
+    chime(14.35, 0.11)
+    for i in range(18):
+        click(16.18 + i * 0.055, 0.065)
     for i in range(7):
-        click(15.25 + i * 0.18, 0.09)
-    chime(23.35, 0.13)
-    chime(26.75, 0.15)
+        click(18.10 + i * 0.14, 0.09)
+    chime(23.95, 0.13)
+    chime(27.25, 0.15)
 
     # Stereo multi-tap ambience
     for ms, g in [(115, 0.15), (245, 0.09), (400, 0.05)]:
@@ -191,9 +194,9 @@ async def main():
         assert ff.stdin is not None
 
         qc = {
-            24: "s1_err.png", 68: "s1_fix.png", 145: "s2_hero.png",
-            255: "s3_wb.png", 390: "s4_pipe.png", 525: "s5_term.png",
-            640: "s6_ht.png", 745: "s7_rel.png", 860: "s8_wave.png",
+            24: "s1_err.png", 68: "s1_fix.png", 164: "s2_hero.png",
+            250: "s3_wb.png", 448: "s4_pipe.png", 568: "s5_term.png",
+            665: "s6_ht.png", 760: "s7_rel.png", 865: "s8_wave.png",
         }
         mid = 0
         async with websockets.connect(ws_url, max_size=48 * 1024 * 1024) as ws:
