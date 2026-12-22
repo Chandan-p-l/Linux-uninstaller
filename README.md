@@ -12,7 +12,7 @@ It solves the common desktop error:
 Discover, inspect, safely plan removals, and detect residual files across **APT/DEB**, **Flatpak** (system & user), **Snap**, **AppImage**, manual **`/opt`** bundles, **Cargo**, **NPM global**, **Python pip (user)**, and **broken/orphaned desktop entries** — with evidence-based file ownership verification and strict system protection.
 
 **Repository:** <https://github.com/Chandan-p-l/Linux-uninstaller>  
-**Download Page:** <https://chandan-p-l.github.io/Linux-uninstaller/>
+**Download Page:** Deployable in one click via Vercel (`vercel.json` serves [`website/`](website/))
 
 ## Download & Install (No Source Code Required)
 
@@ -71,7 +71,8 @@ Add `--json` to any command for structured scriptable output.
 
 ## Documentation & Website
 
-- [Dedicated Website](website/) — deployed automatically to GitHub Pages via [`.github/workflows/pages.yml`](.github/workflows/pages.yml)
+- [Dedicated Website](website/) — configured for direct deployment on Vercel via [`vercel.json`](vercel.json)
+- GitHub Actions: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (format, clippy, tests) & [`.github/workflows/release.yml`](.github/workflows/release.yml) (`.deb`, `.tar.gz`, `SHA256SUMS` on `v*` tags)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Security Model](docs/SECURITY.md)
 - [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
