@@ -193,11 +193,34 @@ impl PackageAdapter for ManualOptAdapter {
         let mut review = Vec::new();
         let mut blocked = Vec::new();
         let mut warnings = Vec::new();
+        let mut package_ops = Vec::new();
 
+        // If this /opt bundle is actually registered to a DEB package (e.g., AudioRelay),
+        // route removal cleanly through apt-get via the Polkit helper instead of leaving
+        // an empty no-op removal plan.
         if let Some(pkg) = &app.package_id {
-            warnings.push(format!(
-                "This /opt directory is registered to DEB package '{pkg}'. Prefer uninstalling via 'apt:system:{pkg}' rather than deleting files directly."
-            ));
+            if let Err(err) = lu_safety::validate_package_identifier(pkg) {
+                blocked.push(err.to_string());
+            } else if let Some(reason) = lu_safety::is_protected_package(pkg, false, false) {
+                blocked.push(reason);
+            } else {
+                let subcmd = if matches!(mode, UninstallMode::Complete) {
+                    "purge"
+                } else {
+                    "remove"
+                };
+                package_ops.push(lu_core::PackageOperation {
+                    program: "apt-get".into(),
+                    args: vec![subcmd.into(), "-y".into(), "--".into(), pkg.clone()],
+                    description: format!(
+                        "Remove owning DEB package '{pkg}' via Polkit-validated apt-get {subcmd}"
+                    ),
+                    requires_privilege: true,
+                });
+                warnings.push(format!(
+                    "Owned by DEB package '{pkg}'; uninstall will execute 'apt-get {subcmd} -y -- {pkg}' through Polkit."
+                ));
+            }
         }
 
         for assoc in self.owned_files(app)? {
@@ -206,10 +229,6 @@ impl PackageAdapter for ManualOptAdapter {
                 continue;
             }
             if assoc.managed_by_package_manager {
-                warnings.push(format!(
-                    "{} is managed by a package manager; skipped from direct file deletion",
-                    assoc.path.display()
-                ));
                 continue;
             }
             if assoc.confidence == OwnershipConfidence::Verified {
@@ -219,14 +238,18 @@ impl PackageAdapter for ManualOptAdapter {
             }
         }
 
-        let estimated = files.iter().filter_map(|f| f.size_logical).sum::<u64>();
+        let estimated = if !package_ops.is_empty() {
+            app.storage.installed_bytes_logical.unwrap_or(0)
+        } else {
+            files.iter().filter_map(|f| f.size_logical).sum::<u64>()
+        };
 
         Ok(RemovalPlan {
             app_id: app.id.clone(),
             app_name: app.name.clone(),
             method: self.method(),
             mode,
-            package_operations: Vec::new(),
+            package_operations: package_ops,
             files_to_remove: files,
             files_requiring_review: review,
             uncertain_files: Vec::new(),

@@ -160,6 +160,15 @@ impl Database {
         Ok(apps)
     }
 
+    pub fn delete_application(&self, app_id: &str) -> Result<usize> {
+        self.conn
+            .execute(
+                "DELETE FROM applications WHERE app_id = ?1",
+                params![app_id],
+            )
+            .map_err(|e| CoreError::Database(e.to_string()))
+    }
+
     pub fn get_application(&self, app_id: &str) -> Result<Option<ApplicationRecord>> {
         let json: Option<String> = self
             .conn

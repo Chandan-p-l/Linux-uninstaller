@@ -350,7 +350,7 @@ dependencies = [
 
 [[package]]
 name = "linux-uninstaller-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -375,7 +375,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lu-adapters"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "lu-core",
@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "lu-backup"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "lu-core",
@@ -400,7 +400,7 @@ dependencies = [
 
 [[package]]
 name = "lu-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -411,7 +411,7 @@ dependencies = [
 
 [[package]]
 name = "lu-database"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "lu-core",
@@ -422,7 +422,7 @@ dependencies = [
 
 [[package]]
 name = "lu-discovery"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "lu-adapters",
@@ -433,7 +433,7 @@ dependencies = [
 
 [[package]]
 name = "lu-ownership"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "lu-core",
@@ -443,7 +443,7 @@ dependencies = [
 
 [[package]]
 name = "lu-privileged-helper"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "lu-core",
  "lu-safety",
@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "lu-safety"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "lu-core",
  "tracing",
@@ -461,7 +461,7 @@ dependencies = [
 
 [[package]]
 name = "lu-scanner"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "lu-core",
  "lu-safety",
@@ -471,7 +471,7 @@ dependencies = [
 
 [[package]]
 name = "lu-uninstall"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "lu-core",
  "lu-discovery",

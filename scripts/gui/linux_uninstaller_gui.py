@@ -23,7 +23,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 APP_ID = "org.linuxuninstaller.App"
 APP_TITLE = "Universal Linux Uninstaller"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 
 
 def find_cli_binary() -> str:
@@ -240,7 +240,7 @@ class UninstallerWindow(Adw.ApplicationWindow):
     def _finish_bg(self, on_done, res, err):
         self._set_busy(False, "Ready · Zero root GUI")
         if err:
-            self._toast(f"Error: {err[:120]}")
+            self._show_error_dialog("Operation Failed", err)
         else:
             on_done(res)
         return False
@@ -657,11 +657,77 @@ class UninstallerWindow(Adw.ApplicationWindow):
         self.plan_container.append(grp)
         self._toast(f"Dry-run preview saved to history ({mode})")
 
+    def _show_error_dialog(self, title: str, detail: str):
+        dlg = Adw.AlertDialog(heading=title, body=str(detail))
+        dlg.add_response("close", "OK")
+        dlg.set_default_response("close")
+        dlg.set_close_response("close")
+        dlg.present(self)
+
     def _confirm_uninstall(self, rec: dict, mode: str):
+        app_id = rec["id"]
+        self._run_bg(
+            lambda: run_cli_json(["uninstall", app_id, "--complete", "--dry-run"], timeout=60),
+            lambda plan: self._present_uninstall_dialog(rec, plan),
+            f"Inspecting removal plan for {rec.get('name', app_id)}…",
+        )
+
+    def _present_uninstall_dialog(self, rec: dict, plan: dict):
+        ops = plan.get("package_operations") or []
+        files = plan.get("files_to_remove") or []
+        review = plan.get("files_requiring_review") or []
+        blocked = plan.get("safety_blocked_reasons") or []
+
+        if blocked:
+            self._show_error_dialog(
+                f"Cannot Uninstall {rec.get('name', 'Application')}",
+                "\n".join(blocked),
+            )
+            return
+
+        if not ops and not files:
+            self._show_error_dialog(
+                f"No Removal Action Available",
+                "This record has no executable package operation or verified removable file. Inspect its metadata or ownership evidence first.",
+            )
+            return
+
+        lines = []
+        if ops:
+            lines.append("Package operation (via Polkit):")
+            for op in ops:
+                lines.append(f"  • {op.get('program', '')} {' '.join(op.get('args', []))}")
+        if files:
+            lines.append(f"Verified paths to remove ({len(files)}):")
+            for f in files[:6]:
+                lines.append(f"  • {f.get('path', '')}")
+            if len(files) > 6:
+                lines.append(f"  • … and {len(files) - 6} more")
+        if plan.get("estimated_recoverable_bytes"):
+            lines.append(f"\nEstimated recoverable: {fmt_bytes(plan.get('estimated_recoverable_bytes'))}")
+
         dialog = Adw.AlertDialog(
             heading=f"Uninstall {rec.get('name', 'Application')}?",
-            body=f"Mode: {mode}\nID: {rec.get('id')}\n\nSystem-scope removals will request Polkit authentication and be re-validated by linux-uninstaller-helper. Choose Complete or Normal uninstall.",
+            body="\n".join(lines),
         )
+
+        # Optional checkboxes for Probable XDG residuals (e.g., ~/.cache/audiorelay)
+        residual_checks = []
+        if review:
+            extra = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            extra.set_margin_top(6)
+            hdr = Gtk.Label(label="Optional residual folders to delete (unchecked = preserved):", xalign=0)
+            hdr.add_css_class("caption")
+            hdr.add_css_class("dim-label")
+            extra.append(hdr)
+            for item in review[:10]:
+                p = str(item.get("path", ""))
+                chk = Gtk.CheckButton(label=p)
+                chk.set_active(False)
+                residual_checks.append((chk, p))
+                extra.append(chk)
+            dialog.set_extra_child(extra)
+
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("normal", "Normal Uninstall")
         dialog.add_response("complete", "Complete Uninstall")
@@ -669,22 +735,39 @@ class UninstallerWindow(Adw.ApplicationWindow):
         dialog.set_response_appearance("complete", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
-        dialog.connect("response", self._on_uninstall_response, rec)
+        dialog.connect("response", self._on_uninstall_response, rec, residual_checks)
         dialog.present(self)
 
-    def _on_uninstall_response(self, _dialog, response: str, rec: dict):
+    def _on_uninstall_response(self, _dialog, response: str, rec: dict, residual_checks):
         if response not in ("normal", "complete"):
             return
         app_id = rec["id"]
+        extra_args = []
+        if response == "complete":
+            for chk, p in residual_checks:
+                if chk.get_active():
+                    extra_args.extend(["--remove-path", p])
+
+        def do_remove():
+            return run_cli_json(["uninstall", app_id, f"--{response}", "--yes", *extra_args], timeout=300)
+
         self._run_bg(
-            lambda: run_cli_json(["uninstall", app_id, f"--{response}", "--yes"], timeout=300),
-            lambda res: self._after_uninstall(res),
+            do_remove,
+            lambda res: self._after_uninstall(rec, res),
             f"Removing {rec.get('name', app_id)}…",
         )
 
-    def _after_uninstall(self, res):
+    def _after_uninstall(self, rec: dict, res):
+        if not isinstance(res, dict) or not res.get("ok") or int(res.get("executed_ops") or 0) == 0:
+            msgs = res.get("messages") if isinstance(res, dict) else []
+            detail = "\n".join(msgs) if msgs else "No removal operations executed."
+            self._show_error_dialog(f"Uninstall Failed — {rec.get('name', '')}", detail)
+            return
         msgs = res.get("messages") or []
-        self._toast(msgs[0] if msgs else "Uninstall completed")
+        summary = msgs[0] if msgs else "Verified removed."
+        self._toast(summary)
+        self.selected_app = None
+        self._render_empty_detail()
         self.rescan_all()
 
     # ---- Secondary Pages ----

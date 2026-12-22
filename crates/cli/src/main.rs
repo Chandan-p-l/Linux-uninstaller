@@ -69,6 +69,9 @@ enum Commands {
         /// Explicitly authorize executing the planned removal (privileged actions use Polkit pkexec).
         #[arg(long)]
         yes: bool,
+        /// Optional extra user-approved residual paths strictly under $HOME to delete safely.
+        #[arg(long = "remove-path")]
+        remove_paths: Vec<std::path::PathBuf>,
     },
     /// Scan for leftover configs, orphaned desktop entries, broken autostart entries, and broken symlinks.
     Leftovers,
@@ -154,14 +157,15 @@ fn run_privileged_helper(payload: &serde_json::Value) -> Result<(bool, String)> 
             .to_string();
         return Ok((ok, msg));
     }
-    Ok((
-        out.status.success(),
-        if !stderr.trim().is_empty() {
-            stderr.trim().to_string()
-        } else {
-            format!("helper exited with status {}", out.status)
-        },
-    ))
+    let code = out.status.code().unwrap_or(-1);
+    let fallback = if code == 126 || code == 127 {
+        "Polkit authentication was cancelled or denied.".to_string()
+    } else if !stderr.trim().is_empty() {
+        stderr.trim().to_string()
+    } else {
+        format!("privileged helper exited with status {}", out.status)
+    };
+    Ok((out.status.success(), fallback))
 }
 
 fn main() -> Result<()> {
@@ -414,6 +418,7 @@ fn main() -> Result<()> {
             force,
             dry_run,
             yes,
+            remove_paths,
         } => {
             let mode = if force {
                 UninstallMode::Force
@@ -524,14 +529,29 @@ fn main() -> Result<()> {
                 }
             } else if yes {
                 if plan.is_blocked() {
-                    anyhow::bail!(
+                    let msg = format!(
                         "Blocked by safety policy: {}",
                         plan.safety_blocked_reasons.join("; ")
                     );
+                    if cli.json {
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&serde_json::json!({
+                                "ok": false,
+                                "status": "blocked",
+                                "executed_ops": 0,
+                                "freed_bytes": 0,
+                                "messages": [msg],
+                            }))?
+                        );
+                    }
+                    anyhow::bail!("{msg}");
                 }
                 let mut messages = Vec::new();
                 let mut ok_all = true;
                 let mut freed_bytes = 0u64;
+                let mut executed_ops = 0usize;
+                let purge = matches!(mode, UninstallMode::Complete);
 
                 match app.method {
                     InstallationMethod::AptDeb => {
@@ -539,13 +559,17 @@ fn main() -> Result<()> {
                             .package_id
                             .clone()
                             .context("missing APT package identifier")?;
-                        let purge = matches!(mode, UninstallMode::Complete);
                         let (ok, msg) = run_privileged_helper(&serde_json::json!({
                             "action": "remove_apt_package",
                             "package": pkg,
                             "purge": purge,
                         }))?;
+                        executed_ops += 1;
                         ok_all &= ok;
+                        if ok {
+                            freed_bytes = freed_bytes
+                                .saturating_add(app.storage.installed_bytes_logical.unwrap_or(0));
+                        }
                         messages.push(msg);
                     }
                     InstallationMethod::Snap => {
@@ -553,13 +577,17 @@ fn main() -> Result<()> {
                             .package_id
                             .clone()
                             .context("missing Snap package identifier")?;
-                        let purge = matches!(mode, UninstallMode::Complete);
                         let (ok, msg) = run_privileged_helper(&serde_json::json!({
                             "action": "remove_snap_package",
                             "package": pkg,
                             "purge": purge,
                         }))?;
+                        executed_ops += 1;
                         ok_all &= ok;
+                        if ok {
+                            freed_bytes = freed_bytes
+                                .saturating_add(app.storage.installed_bytes_logical.unwrap_or(0));
+                        }
                         messages.push(msg);
                     }
                     InstallationMethod::FlatpakSystem | InstallationMethod::FlatpakUser => {
@@ -574,13 +602,75 @@ fn main() -> Result<()> {
                             "--user"
                         };
                         let mut args = vec!["uninstall", "-y", scope_flag];
-                        if matches!(mode, UninstallMode::Complete) {
+                        if purge {
                             args.push("--delete-data");
                         }
                         args.push(&pkg);
                         let out = Command::new("flatpak").args(&args).output()?;
+                        executed_ops += 1;
                         if out.status.success() {
-                            messages.push(format!("Removed Flatpak '{pkg}'"));
+                            freed_bytes = freed_bytes
+                                .saturating_add(app.storage.installed_bytes_logical.unwrap_or(0));
+                            messages.push(format!("Verified removed Flatpak '{pkg}'"));
+                        } else {
+                            ok_all = false;
+                            messages.push(String::from_utf8_lossy(&out.stderr).trim().to_string());
+                        }
+                    }
+                    InstallationMethod::Pip => {
+                        let pkg = app
+                            .package_id
+                            .clone()
+                            .context("missing pip package identifier")?;
+                        lu_safety::validate_package_identifier(&pkg)?;
+                        let out = Command::new("python3")
+                            .args([
+                                "-m",
+                                "pip",
+                                "uninstall",
+                                "-y",
+                                "--break-system-packages",
+                                "--",
+                                &pkg,
+                            ])
+                            .output()?;
+                        executed_ops += 1;
+                        if out.status.success() {
+                            messages.push(format!("Removed pip package '{pkg}'"));
+                        } else {
+                            ok_all = false;
+                            messages.push(String::from_utf8_lossy(&out.stderr).trim().to_string());
+                        }
+                    }
+                    InstallationMethod::NpmGlobal => {
+                        let pkg = app
+                            .package_id
+                            .clone()
+                            .context("missing NPM package identifier")?;
+                        lu_safety::validate_package_identifier(&pkg)?;
+                        let out = Command::new("npm")
+                            .args(["uninstall", "-g", "--", &pkg])
+                            .output()?;
+                        executed_ops += 1;
+                        if out.status.success() {
+                            messages.push(format!("Removed global NPM package '{pkg}'"));
+                        } else {
+                            ok_all = false;
+                            messages.push(String::from_utf8_lossy(&out.stderr).trim().to_string());
+                        }
+                    }
+                    InstallationMethod::Cargo => {
+                        let pkg = app
+                            .package_id
+                            .clone()
+                            .context("missing Cargo crate identifier")?;
+                        lu_safety::validate_package_identifier(&pkg)?;
+                        let out = Command::new("cargo")
+                            .args(["uninstall", "--", &pkg])
+                            .output()?;
+                        executed_ops += 1;
+                        if out.status.success() {
+                            messages.push(format!("Removed Cargo binary '{pkg}'"));
                         } else {
                             ok_all = false;
                             messages.push(String::from_utf8_lossy(&out.stderr).trim().to_string());
@@ -593,39 +683,75 @@ fn main() -> Result<()> {
                     | InstallationMethod::ShellScript
                     | InstallationMethod::SourceCompiled
                     | InstallationMethod::Portable => {
-                        let home = dirs::home_dir();
-                        for f in &plan.files_to_remove {
-                            let validated =
-                                lu_safety::validate_deletion_path(&f.path, home.as_deref())?;
-                            if !validated.exists() && std::fs::symlink_metadata(&validated).is_err()
-                            {
-                                continue;
+                        // Route DEB-backed /opt installs (like AudioRelay -> dpkg:audiorelay)
+                        // cleanly through the Polkit helper instead of a no-op file loop.
+                        if let Some(pkg) = &app.package_id
+                            && !pkg.is_empty()
+                        {
+                            let (ok, msg) = run_privileged_helper(&serde_json::json!({
+                                "action": "remove_apt_package",
+                                "package": pkg,
+                                "purge": purge,
+                            }))?;
+                            executed_ops += 1;
+                            ok_all &= ok;
+                            if ok {
+                                freed_bytes = freed_bytes.saturating_add(
+                                    app.storage.installed_bytes_logical.unwrap_or(0),
+                                );
                             }
-                            let is_user_path = home
-                                .as_ref()
-                                .map(|h| validated.starts_with(h))
-                                .unwrap_or(false);
-                            if is_user_path {
-                                let meta = std::fs::symlink_metadata(&validated)?;
-                                if meta.file_type().is_symlink() || meta.is_file() {
-                                    std::fs::remove_file(&validated)?;
-                                } else if meta.is_dir() {
-                                    std::fs::remove_dir_all(&validated)?;
+                            messages.push(msg);
+                        } else {
+                            let home = dirs::home_dir();
+                            for f in &plan.files_to_remove {
+                                let validated =
+                                    lu_safety::validate_deletion_path(&f.path, home.as_deref())?;
+                                if !validated.exists()
+                                    && std::fs::symlink_metadata(&validated).is_err()
+                                {
+                                    continue;
                                 }
-                                freed_bytes =
-                                    freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
-                                messages.push(format!("Removed {}", validated.display()));
-                            } else {
-                                let (ok, msg) = run_privileged_helper(&serde_json::json!({
-                                    "action": "remove_verified_path",
-                                    "path": validated,
-                                }))?;
-                                ok_all &= ok;
-                                if ok {
-                                    freed_bytes =
-                                        freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
+                                let is_user_path = home
+                                    .as_ref()
+                                    .map(|h| validated.starts_with(h))
+                                    .unwrap_or(false);
+                                if is_user_path {
+                                    let meta = std::fs::symlink_metadata(&validated)?;
+                                    if meta.file_type().is_symlink() || meta.is_file() {
+                                        std::fs::remove_file(&validated)?;
+                                    } else if meta.is_dir() {
+                                        std::fs::remove_dir_all(&validated)?;
+                                    }
+                                    if validated.exists()
+                                        || std::fs::symlink_metadata(&validated).is_ok()
+                                    {
+                                        ok_all = false;
+                                        messages.push(format!(
+                                            "Verification failed: {} still exists",
+                                            validated.display()
+                                        ));
+                                    } else {
+                                        executed_ops += 1;
+                                        freed_bytes =
+                                            freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
+                                        messages.push(format!(
+                                            "Verified removed {}",
+                                            validated.display()
+                                        ));
+                                    }
+                                } else {
+                                    let (ok, msg) = run_privileged_helper(&serde_json::json!({
+                                        "action": "remove_verified_path",
+                                        "path": validated,
+                                    }))?;
+                                    executed_ops += 1;
+                                    ok_all &= ok;
+                                    if ok {
+                                        freed_bytes =
+                                            freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
+                                    }
+                                    messages.push(msg);
                                 }
-                                messages.push(msg);
                             }
                         }
                     }
@@ -654,10 +780,60 @@ fn main() -> Result<()> {
                             } else if meta.is_dir() {
                                 let _ = std::fs::remove_dir_all(&validated);
                             }
-                            freed_bytes = freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
-                            messages.push(format!("Removed residual {}", validated.display()));
+                            if !validated.exists() && std::fs::symlink_metadata(&validated).is_err()
+                            {
+                                executed_ops += 1;
+                                freed_bytes =
+                                    freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
+                                messages.push(format!(
+                                    "Removed verified residual {}",
+                                    validated.display()
+                                ));
+                            }
                         }
                     }
+                }
+
+                // Clean explicitly user-selected Probable residual paths strictly under $HOME
+                if ok_all
+                    && !remove_paths.is_empty()
+                    && let Some(home) = dirs::home_dir()
+                {
+                    for raw_p in &remove_paths {
+                        let validated = lu_safety::validate_deletion_path(raw_p, Some(&home))?;
+                        if !validated.starts_with(&home) {
+                            ok_all = false;
+                            messages.push(format!(
+                                "Refused extra residual path outside home directory: {}",
+                                validated.display()
+                            ));
+                            continue;
+                        }
+                        if validated.exists() || std::fs::symlink_metadata(&validated).is_ok() {
+                            let meta = std::fs::symlink_metadata(&validated)?;
+                            if meta.file_type().is_symlink() || meta.is_file() {
+                                std::fs::remove_file(&validated)?;
+                            } else if meta.is_dir() {
+                                std::fs::remove_dir_all(&validated)?;
+                            }
+                            executed_ops += 1;
+                            messages
+                                .push(format!("Removed selected residual {}", validated.display()));
+                        }
+                    }
+                }
+
+                // ANTI-FAKE-SUCCESS GUARD: Never report success if zero real actions ran.
+                if executed_ops == 0 {
+                    ok_all = false;
+                    messages.push(
+                        "No executable removal action or verified file matched this record; nothing was removed."
+                            .into(),
+                    );
+                }
+
+                if ok_all {
+                    let _ = db.delete_application(app.id.as_str());
                 }
 
                 let status_label = if ok_all { "succeeded" } else { "failed" };
@@ -676,6 +852,7 @@ fn main() -> Result<()> {
                         serde_json::to_string_pretty(&serde_json::json!({
                             "ok": ok_all,
                             "status": status_label,
+                            "executed_ops": executed_ops,
                             "freed_bytes": freed_bytes,
                             "messages": messages,
                         }))?

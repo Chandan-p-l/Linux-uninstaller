@@ -38,7 +38,8 @@ pub struct PrivilegedResponse {
 
 fn check_dpkg_flags(pkg: &str) -> Result<(bool, bool), CoreError> {
     let Ok(out) = Command::new("dpkg-query")
-        .args(["-W", "-f=${Essential}|${Protected}", pkg])
+        .args(["-W", "-f=${Essential}|${Protected}", "--", pkg])
+        .env("LC_ALL", "C")
         .output()
     else {
         return Ok((false, false));
@@ -82,7 +83,13 @@ fn remove_path_safely(path: &Path) -> Result<String, CoreError> {
             source,
         })?;
     }
-    Ok(format!("Removed verified path: {}", validated.display()))
+    if validated.exists() || std::fs::symlink_metadata(&validated).is_ok() {
+        return Err(CoreError::UninstallFailed(format!(
+            "Verification failed: path still exists: {}",
+            validated.display()
+        )));
+    }
+    Ok(format!("Verified removed path: {}", validated.display()))
 }
 
 fn handle(req: PrivilegedRequest) -> Result<String, CoreError> {
@@ -119,16 +126,38 @@ fn handle(req: PrivilegedRequest) -> Result<String, CoreError> {
             let out = Command::new("apt-get")
                 .args([subcmd, "-y", "--", &package])
                 .env("DEBIAN_FRONTEND", "noninteractive")
+                .env("LC_ALL", "C")
                 .output()
                 .map_err(|e| CoreError::UninstallFailed(format!("apt-get failed to start: {e}")))?;
             if !out.status.success() {
                 let stderr = String::from_utf8_lossy(&out.stderr);
-                return Err(CoreError::UninstallFailed(format!(
-                    "apt-get {subcmd} failed: {}",
+                let stdout = String::from_utf8_lossy(&out.stdout);
+                let detail = if !stderr.trim().is_empty() {
                     stderr.trim()
+                } else {
+                    stdout.trim()
+                };
+                return Err(CoreError::UninstallFailed(format!(
+                    "apt-get {subcmd} failed: {detail}"
                 )));
             }
-            Ok(format!("Successfully ran apt-get {subcmd} for '{package}'"))
+            // Post-uninstall verification via dpkg-query
+            if let Ok(chk) = Command::new("dpkg-query")
+                .args(["-W", "-f=${db:Status-Abbrev}", "--", &package])
+                .env("LC_ALL", "C")
+                .output()
+            {
+                let st = String::from_utf8_lossy(&chk.stdout);
+                if chk.status.success() && st.trim().starts_with("ii") {
+                    return Err(CoreError::UninstallFailed(format!(
+                        "Verification failed: package '{package}' is still installed (status: {})",
+                        st.trim()
+                    )));
+                }
+            }
+            Ok(format!(
+                "Verified removed DEB package '{package}' via apt-get {subcmd}"
+            ))
         }
         PrivilegedRequest::RemoveSnapPackage { package, purge } => {
             lu_safety::validate_package_identifier(&package)?;
@@ -139,6 +168,7 @@ fn handle(req: PrivilegedRequest) -> Result<String, CoreError> {
             args.push(&package);
             let out = Command::new("snap")
                 .args(&args)
+                .env("LC_ALL", "C")
                 .output()
                 .map_err(|e| CoreError::UninstallFailed(format!("snap failed to start: {e}")))?;
             if !out.status.success() {
@@ -148,7 +178,14 @@ fn handle(req: PrivilegedRequest) -> Result<String, CoreError> {
                     stderr.trim()
                 )));
             }
-            Ok(format!("Successfully removed snap '{package}'"))
+            if let Ok(chk) = Command::new("snap").args(["list", &package]).output()
+                && chk.status.success()
+            {
+                return Err(CoreError::UninstallFailed(format!(
+                    "Verification failed: snap '{package}' is still listed"
+                )));
+            }
+            Ok(format!("Verified removed snap '{package}'"))
         }
         PrivilegedRequest::RemoveVerifiedPath { path } => remove_path_safely(&path),
     }

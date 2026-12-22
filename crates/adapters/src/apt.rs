@@ -133,7 +133,7 @@ impl PackageAdapter for AptDebAdapter {
         if !self.is_available().is_available() {
             return Ok(Vec::new());
         }
-        let fmt = "${Package}\t${db:Status-Abbrev}\t${Version}\t${Installed-Size}\t${Essential}\t${Protected}\t${Maintainer}\t${binary:Summary}\n";
+        let fmt = "${Package}\t${Architecture}\t${db:Status-Abbrev}\t${Version}\t${Installed-Size}\t${Essential}\t${Protected}\t${Maintainer}\t${binary:Summary}\n";
         let out = run_capture("dpkg-query", &["-W", &format!("-f={fmt}")]).map_err(|source| {
             CoreError::Io {
                 path: "dpkg-query".into(),
@@ -154,25 +154,32 @@ impl PackageAdapter for AptDebAdapter {
                 break;
             }
             let cols: Vec<&str> = line.split('\t').collect();
-            if cols.len() < 8 {
+            if cols.len() < 9 {
                 continue;
             }
-            let status = cols[1].trim();
+            let pkg_base = cols[0].trim();
+            let arch = cols[1].trim();
+            let status = cols[2].trim();
             if !status.starts_with("ii") {
                 continue;
             }
-            let pkg = cols[0].trim();
-            let version = non_empty(cols[2]);
-            let installed_bytes = parse_size_kb(cols[3]);
-            let essential = cols[4].trim().eq_ignore_ascii_case("yes");
-            let protected_flag = cols[5].trim().eq_ignore_ascii_case("yes");
-            let maintainer = non_empty(cols[6]);
-            let summary = non_empty(cols[7]);
+            let pkg = pkg_base;
+            let id_key = if arch.is_empty() || arch == "all" {
+                pkg_base.to_string()
+            } else {
+                format!("{pkg_base}-{arch}")
+            };
+            let version = non_empty(cols[3]);
+            let installed_bytes = parse_size_kb(cols[4]);
+            let essential = cols[5].trim().eq_ignore_ascii_case("yes");
+            let protected_flag = cols[6].trim().eq_ignore_ascii_case("yes");
+            let maintainer = non_empty(cols[7]);
+            let summary = non_empty(cols[8]);
 
             let prot_reason = lu_safety::is_protected_package(pkg, essential, protected_flag);
 
             apps.push(ApplicationRecord {
-                id: AppId::new(InstallationMethod::AptDeb, InstallScope::System, pkg),
+                id: AppId::new(InstallationMethod::AptDeb, InstallScope::System, &id_key),
                 name: pkg.to_string(),
                 icon: None,
                 version,
@@ -182,7 +189,11 @@ impl PackageAdapter for AptDebAdapter {
                 scope: InstallScope::System,
                 executable_path: None,
                 install_dir: None,
-                package_id: Some(pkg.to_string()),
+                package_id: Some(if arch.is_empty() || arch == "all" {
+                    pkg.to_string()
+                } else {
+                    format!("{pkg}:{arch}")
+                }),
                 storage: StorageBreakdown {
                     installed_bytes_logical: installed_bytes,
                     installed_bytes_allocated: None,
