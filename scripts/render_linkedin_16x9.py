@@ -232,6 +232,8 @@ async def main():
             print(err)
             raise SystemExit(ret)
         print(f"Done: {OUT_MP4} ({OUT_MP4.stat().st_size / 1024 / 1024:.2f} MiB)")
+        print("Applying real studio music + recorded SFX mix...")
+        subprocess.check_call(["python3", str(ROOT / "scripts" / "mix_studio_audio_16x9.py")])
     finally:
         chrome.terminate()
         try: chrome.wait(timeout=5)
