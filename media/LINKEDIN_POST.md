@@ -17,7 +17,7 @@ What’s already working in **v0.1.0**:
 - Dedicated static download website (light & dark mode, zero external CDNs)
 
 **GitHub:** https://github.com/Chandan-p-l/Linux-uninstaller  
-**Download Page:** https://chandan-p-l.github.io/Linux-uninstaller/
+**Download Page:** https://linux-uninstaller.vercel.app
 
 Next on the roadmap:
 - Phase 2: Live safe removal execution + Polkit `O_NOFOLLOW` TOCTOU hardening + sandboxed security tests

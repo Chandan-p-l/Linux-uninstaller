@@ -12,7 +12,7 @@ It solves the common desktop error:
 Discover, inspect, safely plan removals, and detect residual files across **APT/DEB**, **Flatpak** (system & user), **Snap**, **AppImage**, manual **`/opt`** bundles, **Cargo**, **NPM global**, **Python pip (user)**, and **broken/orphaned desktop entries** — with evidence-based file ownership verification and strict system protection.
 
 **Repository:** <https://github.com/Chandan-p-l/Linux-uninstaller>  
-**Download Page:** Deployable in one click via Vercel (`vercel.json` serves [`website/`](website/))
+**Download Page:** <https://linux-uninstaller.vercel.app> (auto-deployed from [`website/`](website/) via [`vercel.json`](vercel.json))
 
 ## Download & Install (No Source Code Required)
 
