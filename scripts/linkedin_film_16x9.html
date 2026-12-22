@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080, initial-scale=1.0" />
+<title>Universal Linux Uninstaller — 16:9 Launch Film</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1920px; height: 1080px; overflow: hidden;
+    background: #050608;
+    color: #f3f5f8;
+    font-family: "Adwaita Sans", "Liberation Sans", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: "DejaVu Sans Mono", ui-monospace, monospace; }
+  .serif { font-family: "Bitstream Charter", Georgia, serif; }
+
+  #stage {
+    position: relative; width: 1920px; height: 1080px;
+    overflow: hidden; background: #050608;
+    perspective: 1800px;
+  }
+  .scene {
+    position: absolute; inset: 0;
+    opacity: 0; pointer-events: none; overflow: hidden;
+  }
+  .plate {
+    position: absolute; inset: 0;
+    width: 1920px; height: 1080px;
+    object-fit: cover;
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+
+  /* Cinematic subtle vignette + progress bar */
+  .vignette {
+    position: absolute; inset: 0; pointer-events: none; z-index: 80;
+    background: radial-gradient(ellipse 88% 88% at 50% 50%, transparent 58%, rgba(0,0,0,0.44) 100%);
+  }
+  .prog-track {
+    position: absolute; left: 72px; right: 72px; bottom: 28px; height: 3px;
+    background: rgba(255,255,255,0.18); z-index: 95;
+  }
+  .prog-fill { height: 100%; width: 0%; background: #ff4d00; }
+
+  .hud-tag {
+    position: absolute; top: 24px; left: 32px; z-index: 90;
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 6px 14px; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(6, 7, 10, 0.78); backdrop-filter: blur(10px);
+    font-size: 13px; letter-spacing: 0.1em; color: #dce2ec;
+    transition: opacity 0.15s ease;
+  }
+  .hud-dot { width: 8px; height: 8px; border-radius: 50%; background: #2ed573; }
+  .hud-index {
+    position: absolute; top: 24px; right: 32px; z-index: 90;
+    padding: 6px 14px; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(6, 7, 10, 0.78); backdrop-filter: blur(10px);
+    font-size: 13px; letter-spacing: 0.1em; color: #ffffff;
+  }
+
+  /* S1: LiDAR Handshake Hook */
+  #s1 { background: #000000; }
+  #s1Art {
+    position: absolute; left: 50%; top: 50%;
+    width: 1760px; transform: translate(-50%, -52%);
+    mix-blend-mode: screen; opacity: 0.92;
+  }
+  .s1-err {
+    position: absolute; left: 50%; bottom: 130px;
+    transform: translateX(-50%);
+    background: rgba(14, 16, 22, 0.92);
+    border: 1.5px solid rgba(255, 92, 108, 0.62);
+    padding: 28px 46px;
+    display: flex; align-items: center; gap: 26px;
+    box-shadow: 0 36px 90px rgba(0,0,0,0.9);
+  }
+  .err-bang {
+    width: 52px; height: 52px; border-radius: 50%;
+    border: 2px solid #ff5c6c; color: #ff5c6c;
+    display: grid; place-items: center; font-size: 28px; font-weight: 800;
+  }
+  .err-t { font-size: 32px; font-weight: 700; color: #fff; }
+  .err-s { font-size: 21px; color: #a8b2c4; margin-top: 4px; }
+  .s1-fix {
+    position: absolute; inset: 0;
+    background: rgba(5, 6, 8, 0.62);
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center;
+    opacity: 0;
+  }
+  .s1-fix h1 { font-size: 118px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+  .s1-fix p { font-size: 30px; color: #cfd6e4; margin-top: 20px; letter-spacing: 0.04em; }
+
+  /* S2: Real Hero Plate — full unobstructed metallic folder + LiDAR handshake */
+  #s2 { background: #050608; }
+  #pHero { transform-origin: center 54%; }
+
+  /* S3: Cobalt × Orange Matrix Workbench — cropped strictly to y=0..682, zero left crop, zero duplicate badge */
+  #s3 { background: #0a0b0e; }
+  .s3-eyebrow {
+    position: absolute; top: 82px; left: 72px; right: 72px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 16px; letter-spacing: 0.14em; color: #9aa2b1;
+  }
+  .s3-eyebrow .acc { color: #ff6a26; }
+  .s3-frame {
+    position: absolute; left: 0; top: 144px;
+    width: 1920px; height: 680px;
+    overflow: hidden;
+    border-top: 1px solid rgba(255,255,255,0.14);
+    border-bottom: 1px solid rgba(255,255,255,0.14);
+    background: #0d2bd4;
+  }
+  #pWb {
+    position: absolute; left: 0; top: 0;
+    width: 1920px; height: 1080px;
+    object-fit: cover; object-position: center top;
+    transform-origin: center center;
+  }
+  .s3-foot-band {
+    position: absolute; left: 72px; right: 72px; top: 874px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .s3-cap {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: rgba(13, 43, 212, 0.94);
+    border: 1px solid rgba(255,255,255,0.38);
+    padding: 16px 26px; font-size: 19px; letter-spacing: 0.08em; color: #fff;
+  }
+  .s3-stats {
+    display: flex; gap: 18px;
+    font-size: 17px; letter-spacing: 0.08em; color: #b8c0cf;
+  }
+  .s3-stats span {
+    padding: 14px 20px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: #0f1116;
+  }
+  .s3-stats strong { color: #ffffff; margin-left: 6px; }
+
+  /* S4: Emerald Safety Pipeline + Safety Stamps */
+  #s4 { background: #040906; }
+  .s4-stamp {
+    position: absolute; right: 76px; z-index: 25;
+    padding: 16px 28px;
+    background: rgba(8, 16, 11, 0.94);
+    border: 2px solid #ff5c6c;
+    color: #ff7b86;
+    font-size: 24px; font-weight: 800; letter-spacing: 0.06em;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+  }
+  .s4-stamp.ok { border-color: #2ed573; color: #2ed573; }
+
+  /* S5: Retro Dithered Terminal — masked cleanly on pure #000, zero halftone peek */
+  #s5 { background: #000000; }
+  .s5-eyebrow {
+    position: absolute; top: 58px; left: 0; right: 0; text-align: center;
+    font-size: 16px; letter-spacing: 0.16em; color: #8b93a3;
+  }
+  .s5-frame {
+    position: absolute; left: 0; top: 158px;
+    width: 1920px; height: 506px;
+    overflow: hidden; background: #000000;
+  }
+  #pTerm {
+    position: absolute; left: 0; top: 0;
+    width: 1920px; height: 1080px;
+    object-fit: cover; object-position: center top;
+    transform-origin: center 30%;
+  }
+  .s5-fade {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 76px;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 0%, #000000 100%);
+    pointer-events: none;
+  }
+  .s5-chip-bar {
+    position: absolute; left: 50%; bottom: 168px;
+    transform: translateX(-50%);
+    display: flex; flex-wrap: nowrap; gap: 14px; z-index: 25;
+  }
+  .s5-chip {
+    padding: 13px 22px;
+    border: 1.5px solid #e6e9ef;
+    background: #000000;
+    color: #ffffff;
+    font-size: 19px; font-weight: 700;
+    white-space: nowrap;
+  }
+  .s5-chip.hi { background: #ffffff; color: #000000; }
+  .s5-sub {
+    position: absolute; left: 0; right: 0; bottom: 102px; text-align: center;
+    font-size: 17px; letter-spacing: 0.1em; color: #7e8797;
+  }
+
+  /* S6: Split Halftone Evidence Cards — cropped & centered cleanly on pure #000 */
+  #s6 { background: #000000; }
+  .s6-eyebrow {
+    position: absolute; top: 96px; left: 0; right: 0; text-align: center;
+    font-size: 16px; letter-spacing: 0.16em; color: #8b93a3;
+  }
+  .s6-frame {
+    position: absolute; left: 50%; top: 186px;
+    width: 1780px; height: 590px;
+    transform: translateX(-50%);
+    overflow: hidden; background: #000000;
+  }
+  #pHt {
+    position: absolute; left: 50%; top: 0;
+    width: 1920px; height: 1080px;
+    transform: translateX(-50%);
+    object-fit: cover; object-position: center top;
+    transform-origin: center 24%;
+  }
+  .s6-mask {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 120px;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 0%, #000000 58%);
+    pointer-events: none;
+  }
+  .s6-foot {
+    position: absolute; left: 0; right: 0; bottom: 138px; text-align: center;
+    font-size: 20px; letter-spacing: 0.12em; color: #b2bac9;
+  }
+
+  /* S7: Live v0.1.0 Release 1.8 MB Split */
+  #s7 {
+    background: #07080b;
+    display: grid; grid-template-columns: 1fr 1fr;
+  }
+  .s7-left {
+    background: #0d2bd4;
+    padding: 112px 84px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .s7-live {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 10px 18px; width: fit-content;
+    border: 1.5px solid rgba(255,255,255,0.75);
+    font-size: 17px; letter-spacing: 0.1em;
+  }
+  .s7-big { font-size: 168px; font-weight: 900; letter-spacing: -0.055em; line-height: 0.92; }
+  .s7-sub { font-size: 36px; font-weight: 700; margin-top: 16px; }
+  .s7-right {
+    background: #090b0f;
+    padding: 112px 64px;
+    display: flex; flex-direction: column; justify-content: center; gap: 28px;
+  }
+  .s7-cmd {
+    border: 1px solid rgba(255,255,255,0.2);
+    background: #040507;
+    padding: 28px 30px;
+    font-size: 20px; line-height: 1.55;
+    white-space: nowrap;
+  }
+  .s7-cmd .lbl { display: block; font-size: 13px; letter-spacing: 0.12em; color: #2ed573; margin-bottom: 10px; }
+  .s7-cmd .lbl.or { color: #ff6a26; }
+
+  /* S8: Procedural Stippled Wave Finale — zero ghosted plate text */
+  #s8 { background: #050608; }
+  #s8Wave {
+    position: absolute; inset: 0;
+    width: 1920px; height: 1080px;
+    display: block;
+  }
+  .s8-overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 0 120px 60px;
+  }
+  .s8-eyebrow {
+    font-size: 16px; letter-spacing: 0.2em; color: #2ed573; margin-bottom: 26px;
+    display: inline-flex; align-items: center; gap: 10px;
+  }
+  .s8-title {
+    font-size: 96px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.02;
+    text-shadow: 0 12px 48px rgba(0,0,0,0.85);
+  }
+  .s8-urls { display: flex; gap: 22px; margin-top: 38px; }
+  .s8-url {
+    padding: 20px 34px; font-size: 24px; font-weight: 700;
+    border: 1.5px solid rgba(255,255,255,0.42);
+    background: rgba(8, 10, 14, 0.9);
+    white-space: nowrap;
+  }
+  .s8-url.primary { background: #ffffff; color: #050608; border-color: #ffffff; }
+  .s8-foot {
+    margin-top: 42px; font-size: 20px; color: #a7b0c0; letter-spacing: 0.1em;
+    text-shadow: 0 6px 24px rgba(0,0,0,0.9);
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- S1: LiDAR Handshake Hook (0.0 -> 3.2s) -->
+  <section class="scene" id="s1">
+    <img id="s1Art" src="../website/hero-pointcloud.jpg" alt="" />
+    <div class="s1-err" id="s1Err">
+      <div class="err-bang">!</div>
+      <div>
+        <div class="err-t">Cannot Uninstall</div>
+        <div class="err-s">Could not determine how the application was installed.</div>
+      </div>
+    </div>
+    <div class="s1-fix" id="s1Fix">
+      <h1>Solved in Rust.</h1>
+      <p class="mono">OFFLINE · EVIDENCE-VERIFIED · ZERO ROOT GUI</p>
+    </div>
+  </section>
+
+  <!-- S2: Real Hero Plate (3.2 -> 6.4s) -->
+  <section class="scene" id="s2">
+    <img class="plate" id="pHero" src="../media/frames/plates16x9/plate_hero.png" alt="" />
+  </section>
+
+  <!-- S3: Cobalt × Orange Matrix Workbench (6.4 -> 10.8s) -->
+  <section class="scene" id="s3">
+    <div class="s3-eyebrow mono">
+      <span>DISCOVERY WORKBENCH · <span class="acc">ALL ADAPTERS</span></span>
+      <span>UBUNTU 26.04.1 LTS · READ-ONLY</span>
+    </div>
+    <div class="s3-frame">
+      <img id="pWb" src="../media/frames/plates16x9/plate_workbench.png" alt="" />
+    </div>
+    <div class="s3-foot-band">
+      <div class="s3-cap mono" id="s3Cap">
+        <span class="hud-dot"></span> LIVE READ-ONLY SCAN · 2,965 RECORDS INDEXED
+      </div>
+      <div class="s3-stats mono">
+        <span>APT<strong>2,907</strong></span>
+        <span>SNAP<strong>31</strong></span>
+        <span>PIP<strong>13</strong></span>
+        <span>/OPT<strong>9</strong></span>
+        <span>BROKEN<strong>3</strong></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- S4: Emerald Safety Pipeline (10.8 -> 15.0s) -->
+  <section class="scene" id="s4">
+    <img class="plate" id="pPipe" src="../media/frames/plates16x9/plate_pipeline.png" alt="" />
+    <div class="s4-stamp mono" id="st1" style="top:290px;">/etc · BLOCKED</div>
+    <div class="s4-stamp mono" id="st2" style="top:390px;">systemd · BLOCKED</div>
+    <div class="s4-stamp ok mono" id="st3" style="top:490px;">/opt/audiorelay → APT</div>
+  </section>
+
+  <!-- S5: Retro Dithered Terminal (15.0 -> 19.6s) -->
+  <section class="scene" id="s5">
+    <div class="s5-eyebrow mono">CLI · IDENTICAL CORE ENGINE &amp; SAFETY POLICIES</div>
+    <div class="s5-frame">
+      <img id="pTerm" src="../media/frames/plates16x9/plate_terminal.png" alt="" />
+      <div class="s5-fade"></div>
+    </div>
+    <div class="s5-chip-bar mono" id="s5Chips">
+      <span class="s5-chip hi">APT 2,907</span>
+      <span class="s5-chip">SNAP 31</span>
+      <span class="s5-chip">PIP 13</span>
+      <span class="s5-chip">/OPT 9</span>
+      <span class="s5-chip">BROKEN 3</span>
+      <span class="s5-chip">FLATPAK 1</span>
+      <span class="s5-chip">NPM 1</span>
+    </div>
+    <div class="s5-sub mono">REAL READ-ONLY OUTPUT · ~/.local/share/linux-uninstaller/state.db</div>
+  </section>
+
+  <!-- S6: Split Halftone Evidence Cards (19.6 -> 23.2s) -->
+  <section class="scene" id="s6">
+    <div class="s6-eyebrow mono">EVIDENCE &amp; PRIVILEGE SEPARATION</div>
+    <div class="s6-frame">
+      <img id="pHt" src="../media/frames/plates16x9/plate_halftone.png" alt="" />
+      <div class="s6-mask"></div>
+    </div>
+    <div class="s6-foot mono">VERIFIED · PROBABLE · UNCERTAIN — ZERO BLIND NAME MATCHING</div>
+  </section>
+
+  <!-- S7: Live v0.1.0 Release 1.8 MB (23.2 -> 26.4s) -->
+  <section class="scene" id="s7">
+    <div class="s7-left" id="s7Left">
+      <div class="s7-live mono"><span class="hud-dot"></span> v0.1.0 · LIVE ON GITHUB RELEASES</div>
+      <div>
+        <div class="s7-big">1.8 MB</div>
+        <div class="s7-sub">Debian package. Delete the repo.</div>
+      </div>
+      <div class="mono" style="font-size:19px; opacity:0.9;">SHA256SUMS · Portable 2.4 MB .tar.gz included</div>
+    </div>
+    <div class="s7-right" id="s7Right">
+      <div class="s7-cmd mono">
+        <span class="lbl">INSTALL (UBUNTU / DEBIAN)</span>
+        sudo apt install ./linux-uninstaller_0.1.0-1_amd64.deb
+      </div>
+      <div class="s7-cmd mono">
+        <span class="lbl or">CLEAN SELF-UNINSTALL</span>
+        sudo apt remove linux-uninstaller
+      </div>
+      <div class="mono" style="font-size:18px; color:#8b93a3;">
+        Target budget: &lt; 40 MB · Zero telemetry · 11 active Rust crates
+      </div>
+    </div>
+  </section>
+
+  <!-- S8: Procedural Stippled Wave Finale & Live URLs (26.4 -> 30.0s) -->
+  <section class="scene" id="s8">
+    <canvas id="s8Wave" width="1920" height="1080"></canvas>
+    <div class="s8-overlay">
+      <div class="s8-eyebrow mono" id="s8Eye"><span class="hud-dot"></span> OPEN SOURCE · OFFLINE · NATIVE</div>
+      <div class="s8-title" id="s8Title">Universal Linux Uninstaller</div>
+      <div class="s8-urls mono" id="s8Urls">
+        <div class="s8-url primary">linux-uninstaller.vercel.app</div>
+        <div class="s8-url">github.com/Chandan-p-l/Linux-uninstaller</div>
+      </div>
+      <div class="s8-foot mono" id="s8Foot">RUST · GPL-3.0 · v0.1.0 RELEASE LIVE · X86_64</div>
+    </div>
+  </section>
+
+  <div class="hud-tag mono" id="hudTag"><span class="hud-dot"></span><span>LINUX UNINSTALLER · v0.1.0</span></div>
+  <div class="hud-index mono" id="hudIdx">01 / 08</div>
+  <div class="vignette"></div>
+  <div class="prog-track"><div class="prog-fill" id="prog"></div></div>
+</div>
+
+<script>
+  const DUR = 30.0;
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const outCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+  const outBack = (t) => {
+    t = clamp(t);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+  const show = (id, on) => { document.getElementById(id).style.opacity = on ? "1" : "0"; };
+
+  // Procedural stippled 3D terrain wave for S8 finale
+  const wCanvas = document.getElementById("s8Wave");
+  const wCtx = wCanvas.getContext("2d");
+  function drawWave(lt) {
+    wCtx.fillStyle = "#050608";
+    wCtx.fillRect(0, 0, 1920, 1080);
+
+    // Subtle background dot grid
+    wCtx.fillStyle = "rgba(255,255,255,0.035)";
+    for (let x = 32; x < 1920; x += 48) {
+      for (let y = 32; y < 1080; y += 48) {
+        wCtx.fillRect(x, y, 1, 1);
+      }
+    }
+
+    const cols = 132;
+    const rows = 44;
+    const fov = 760;
+    const phase = lt * 1.15;
+    for (let r = rows - 1; r >= 0; r--) {
+      const zNorm = r / (rows - 1);
+      const z = 120 + zNorm * 980;
+      const scale = fov / z;
+      const depthFade = Math.sin(Math.min(1, zNorm * 1.2) * Math.PI * 0.85);
+      for (let c = 0; c < cols; c++) {
+        const xNorm = (c / (cols - 1)) * 2 - 1;
+        const wx = xNorm * 1450;
+        const ridge =
+          Math.sin(xNorm * 4.4 + phase) * 58 +
+          Math.cos(zNorm * 6.8 - phase * 0.9) * 44 +
+          Math.sin((xNorm * 2.2 - zNorm * 3.1) * 3.0 + phase * 0.5) * 28;
+        const wy = 235 + ridge + zNorm * 95;
+        const sx = 960 + wx * scale;
+        const sy = 565 + wy * scale;
+        if (sx < -4 || sx > 1924 || sy < -4 || sy > 1084) continue;
+        const ridgeBoost = clamp((ridge + 90) / 180, 0.15, 1);
+        const alpha = (0.18 + 0.68 * ridgeBoost) * (1 - zNorm * 0.56) * Math.max(0.32, depthFade);
+        const size = (1.3 + 2.1 * scale * ridgeBoost);
+        wCtx.fillStyle = `rgba(232,238,248,${alpha.toFixed(3)})`;
+        wCtx.fillRect(sx, sy, size, size);
+      }
+    }
+
+    // Soft radial focus glow around horizon behind title
+    const grad = wCtx.createRadialGradient(960, 520, 40, 960, 520, 760);
+    grad.addColorStop(0, "rgba(13,43,212,0.10)");
+    grad.addColorStop(0.55, "rgba(5,6,8,0.18)");
+    grad.addColorStop(1, "rgba(5,6,8,0.72)");
+    wCtx.fillStyle = grad;
+    wCtx.fillRect(0, 0, 1920, 1080);
+  }
+
+  window.seek = function(t) {
+    document.getElementById("prog").style.width = `${clamp(t / DUR) * 100}%`;
+
+    const scenes = [
+      ["s1", 0.0, 3.2, "01 / 08", true],
+      ["s2", 3.2, 6.4, "02 / 08", false],
+      ["s3", 6.4, 10.8, "03 / 08", false],
+      ["s4", 10.8, 15.0, "04 / 08", false],
+      ["s5", 15.0, 19.6, "05 / 08", false],
+      ["s6", 19.6, 23.2, "06 / 08", false],
+      ["s7", 23.2, 26.4, "07 / 08", true],
+      ["s8", 26.4, 30.1, "08 / 08", false],
+    ];
+    for (const [id, a, b, idx, showTag] of scenes) {
+      const on = t >= a && t < b;
+      show(id, on);
+      if (on) {
+        document.getElementById("hudIdx").textContent = idx;
+        document.getElementById("hudTag").style.opacity = showTag ? "1" : "0";
+      }
+    }
+
+    // S1
+    if (t < 3.2) {
+      const p = clamp(t / 3.2);
+      document.getElementById("s1Art").style.transform = `translate(-50%, -52%) scale(${1.02 + p * 0.12})`;
+      const shake = t > 0.3 && t < 0.6 ? Math.sin((t - 0.3) * 52) * 12 : 0;
+      const errOut = outCubic((t - 1.4) / 0.3);
+      const err = document.getElementById("s1Err");
+      err.style.transform = `translate(calc(-50% + ${shake}px), ${errOut * 45}px)`;
+      err.style.opacity = `${clamp(t / 0.25) * (1 - errOut)}`;
+
+      const fx = outCubic((t - 1.65) / 0.45);
+      const fixEl = document.getElementById("s1Fix");
+      fixEl.style.opacity = `${fx}`;
+      fixEl.style.transform = `scale(${0.92 + 0.08 * outBack((t - 1.65) / 0.5)})`;
+    }
+
+    // S2 — unobstructed hero
+    if (t >= 3.2 && t < 6.4) {
+      const lt = t - 3.2;
+      const p = outCubic(lt / 1.1);
+      document.getElementById("pHero").style.transform = `scale(${1.06 - p * 0.06}) translateY(${(1 - p) * 14}px)`;
+    }
+
+    // S3 — full-width unclipped workbench
+    if (t >= 6.4 && t < 10.8) {
+      const lt = t - 6.4;
+      document.getElementById("pWb").style.transform = `scale(${1.0 + lt * 0.005})`;
+      document.getElementById("s3Cap").style.opacity = `${outCubic((lt - 0.15) / 0.35)}`;
+    }
+
+    // S4 — pipeline + clean stamps
+    if (t >= 10.8 && t < 15.0) {
+      const lt = t - 10.8;
+      document.getElementById("pPipe").style.transform = `scale(${1.01 + lt * 0.008})`;
+      ["st1", "st2", "st3"].forEach((id, i) => {
+        const st = lt - (0.4 + i * 0.55);
+        const el = document.getElementById(id);
+        el.style.opacity = `${clamp(st / 0.2)}`;
+        el.style.transform = `translateX(${(1 - outBack(st / 0.38)) * 70}px)`;
+      });
+    }
+
+    // S5 — terminal isolated cleanly on #000
+    if (t >= 15.0 && t < 19.6) {
+      const lt = t - 15.0;
+      document.getElementById("pTerm").style.transform = `scale(${1.05 - lt * 0.008})`;
+      const chips = document.querySelectorAll("#s5Chips .s5-chip");
+      chips.forEach((ch, i) => {
+        const p = outCubic((lt - (0.25 + i * 0.16)) / 0.3);
+        ch.style.opacity = `${p}`;
+        ch.style.transform = `translateY(${(1 - p) * 24}px)`;
+      });
+    }
+
+    // S6 — centered halftone cards on #000
+    if (t >= 19.6 && t < 23.2) {
+      const lt = t - 19.6;
+      const sc = 1.08 + lt * 0.016;
+      document.getElementById("pHt").style.transform = `translateX(-50%) scale(${sc})`;
+    }
+
+    // S7 — v0.1.0 release split
+    if (t >= 23.2 && t < 26.4) {
+      const lt = t - 23.2;
+      document.getElementById("s7Left").style.transform = `translateX(${(1 - outCubic(lt / 0.5)) * -90}px)`;
+      document.getElementById("s7Right").style.transform = `translateX(${(1 - outCubic(lt / 0.55)) * 90}px)`;
+    }
+
+    // S8 — live procedural wave finale
+    if (t >= 26.4) {
+      const lt = t - 26.4;
+      drawWave(lt);
+      document.getElementById("s8Eye").style.opacity = `${outCubic(lt / 0.35)}`;
+      const tp = outCubic(lt / 0.5);
+      document.getElementById("s8Title").style.opacity = `${tp}`;
+      document.getElementById("s8Title").style.transform = `translateY(${(1 - tp) * 32}px)`;
+      const up = outBack((lt - 0.28) / 0.45);
+      document.getElementById("s8Urls").style.opacity = `${clamp((lt - 0.28) / 0.25)}`;
+      document.getElementById("s8Urls").style.transform = `scale(${0.92 + 0.08 * up})`;
+      document.getElementById("s8Foot").style.opacity = `${outCubic((lt - 0.65) / 0.35)}`;
+    }
+  };
+  window.seek(0.2);
+</script>
+</body>
+</html>
