@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Universal Linux Uninstaller — Precision Removal Engine</title>
   <meta name="description" content="Offline, open-source (GPL-3.0) universal Linux application uninstaller built in Rust. Discover, verify, and safely remove APT, Flatpak, Snap, AppImage, /opt, Cargo, NPM, and pip software." />
-  <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg?v=0.1.0-2" />
+  <link rel="stylesheet" href="/styles.css?v=0.1.0-2" />
 </head>
 <body>
   <!-- Global Scroll Progress & Custom Cursor -->
@@ -37,7 +37,7 @@
     <section class="hero-grid-section" id="heroSection">
       <div class="grid-bg" aria-hidden="true"></div>
       <div class="hero-art-layer" id="heroArtLayer" aria-hidden="true">
-        <img src="hero-pointcloud.jpg" alt="" class="hero-art-img" id="heroArtImg" />
+        <img src="/hero-pointcloud.jpg?v=0.1.0-2" alt="" class="hero-art-img" id="heroArtImg" />
       </div>
       <canvas id="heroWaveCanvas" class="hero-wave-canvas" aria-hidden="true"></canvas>
       <div class="hero-stage">
@@ -156,16 +156,16 @@
             </filter>
           </defs>
           <!-- Discovery -> Ownership -->
-          <path id="c1" class="cable" d="M 270 155 C 360 155, 405 155, 495 155" />
-          <path class="cable-pulse" d="M 270 155 C 360 155, 405 155, 495 155" filter="url(#emGlow)" />
+          <path id="c1" class="cable" fill="none" d="M 270 155 C 360 155, 405 155, 495 155" />
+          <path class="cable-pulse" fill="none" d="M 270 155 C 360 155, 405 155, 495 155" filter="url(#emGlow)" />
           <!-- Ownership -> Safety Gate -->
-          <path id="c2" class="cable" d="M 595 225 C 595 310, 355 295, 355 375" />
-          <path class="cable-pulse p2" d="M 595 225 C 595 310, 355 295, 355 375" filter="url(#emGlow)" />
+          <path id="c2" class="cable" fill="none" d="M 595 225 C 595 310, 355 295, 355 375" />
+          <path class="cable-pulse p2" fill="none" d="M 595 225 C 595 310, 355 295, 355 375" filter="url(#emGlow)" />
           <!-- Ownership -> SQLite Cache -->
-          <path id="c3" class="cable cable-dim" d="M 695 225 C 695 305, 815 305, 815 375" />
-          <path class="cable-pulse p3" d="M 695 225 C 695 305, 815 305, 815 375" />
+          <path id="c3" class="cable cable-dim" fill="none" d="M 695 225 C 695 305, 815 305, 815 375" />
+          <path class="cable-pulse p3" fill="none" d="M 695 225 C 695 305, 815 305, 815 375" />
           <!-- Side tool stub -->
-          <path class="cable cable-dim" d="M 790 155 C 865 155, 895 225, 955 225" />
+          <path class="cable cable-dim" fill="none" d="M 790 155 C 865 155, 895 225, 955 225" />
         </svg>
 
         <!-- Node 1: Discovery -->
@@ -173,7 +173,7 @@
           <div class="n-glyph mono">⌘</div>
           <div class="n-check">✓</div>
           <div class="n-title">Discovery Engine</div>
-          <div class="n-cap mono">2,964 live records</div>
+          <div class="n-cap mono">2,965 live records</div>
         </div>
 
         <!-- Node 2: Ownership -->
@@ -375,6 +375,6 @@
     </footer>
   </main>
 
-  <script src="app.js"></script>
+  <script src="/app.js?v=0.1.0-2"></script>
 </body>
 </html>
