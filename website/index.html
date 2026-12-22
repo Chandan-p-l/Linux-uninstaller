@@ -3,428 +3,377 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Universal Linux Uninstaller — Clean Removal for Every Linux App</title>
-  <meta name="description" content="An offline, open-source (GPL-3.0) universal Linux application uninstaller built in Rust. Discover, inspect, and safely remove software across APT, Flatpak, Snap, AppImage, /opt, Cargo, NPM, and pip." />
+  <title>Universal Linux Uninstaller — Precision Removal Engine</title>
+  <meta name="description" content="Offline, open-source (GPL-3.0) universal Linux application uninstaller built in Rust. Discover, verify, and safely remove APT, Flatpak, Snap, AppImage, /opt, Cargo, NPM, and pip software." />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Scroll Progress Beam -->
-  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
-
-  <!-- Custom Precision Cursor (pointer: fine only) -->
+  <!-- Global Scroll Progress & Custom Cursor -->
+  <div class="scroll-beam" id="scrollBeam" aria-hidden="true"></div>
   <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
   <div class="cursor-ring" id="cursorRing" aria-hidden="true">
-    <span class="cursor-label" id="cursorLabel"></span>
+    <span class="cursor-tag" id="cursorTag"></span>
   </div>
 
-  <!-- Cursor-reactive background spotlight -->
-  <div class="pointer-aura" id="pointerAura" aria-hidden="true"></div>
-
+  <!-- Minimal Architectural Nav (Ref 3) -->
   <header class="topbar" id="topbar">
-    <div class="container topbar-inner">
-      <a href="#top" class="brand">
-        <img src="icon.svg" alt="Universal Linux Uninstaller" width="28" height="28" />
-        <span class="brand-name">Linux Uninstaller</span>
-        <span class="brand-ver" id="navVersion">v0.1.0</span>
+    <nav class="topbar-nav" aria-label="Primary navigation">
+      <a class="nav-item active" href="#top">Overview</a>
+      <a class="nav-item" href="#cad">Workbench</a>
+      <a class="nav-item" href="#pipeline">Pipeline</a>
+      <a class="nav-item" href="#terminal">Terminal</a>
+      <a class="nav-item" href="#install">Install</a>
+      <a class="nav-item nav-gh" href="https://github.com/Chandan-p-l/Linux-uninstaller" target="_blank" rel="noopener noreferrer">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>GitHub</span>
+        <span class="nav-stars" id="ghStars" hidden>0</span>
       </a>
-
-      <nav class="nav" aria-label="Main navigation">
-        <a href="#install">Install</a>
-        <a href="#modes">Modes</a>
-        <a href="#safety">Safety</a>
-        <a href="#matrix">Formats</a>
-        <a href="#roadmap">Roadmap</a>
-      </nav>
-
-      <div class="topbar-actions">
-        <a class="gh-pill" href="https://github.com/Chandan-p-l/Linux-uninstaller" target="_blank" rel="noopener noreferrer" aria-label="View on GitHub">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
-          </svg>
-          <span>GitHub</span>
-          <span class="gh-stars" id="ghStars" hidden>★ 0</span>
-        </a>
-        <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle light or dark theme" title="Toggle theme">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-          </svg>
-        </button>
-      </div>
-    </div>
+    </nav>
   </header>
 
   <main id="top">
-    <!-- Hero -->
-    <section class="hero" id="hero">
-      <canvas class="hero-canvas" id="heroCanvas" aria-hidden="true"></canvas>
-      <div class="hero-orb orb-1" aria-hidden="true"></div>
-      <div class="hero-orb orb-2" aria-hidden="true"></div>
-      <div class="container hero-content">
-        <div class="hero-eyebrow">
-          <span class="status-dot"></span>
-          <span>Open Source · Rust · GPL-3.0 · 100% Offline</span>
-        </div>
-
-        <h1 class="hero-title">
-          Every Linux app.<br />
-          <span class="accent-text">Cleanly accounted for.</span>
-        </h1>
-
-        <p class="hero-lead">
-          When GNOME says <em>“Cannot Uninstall: Could not determine how the application was installed,”</em>
-          Universal Linux Uninstaller traces every binary, package owner, desktop entry, and leftover folder —
-          with zero root GUI and zero guessing.
-        </p>
-
-        <div class="hero-cta">
-          <a class="btn btn-primary" data-gh="deb" href="https://github.com/Chandan-p-l/Linux-uninstaller/releases/latest">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Download .deb (1.8 MB)
-          </a>
-          <a class="btn btn-outline" href="https://github.com/Chandan-p-l/Linux-uninstaller" target="_blank" rel="noopener noreferrer">
-            View Source on GitHub
-          </a>
-          <a class="btn btn-ghost" href="#install">Other install methods ↓</a>
-        </div>
-
-        <!-- Real Interactive Terminal -->
-        <div class="shell-frame">
-          <div class="shell-chrome">
-            <div class="shell-dots" aria-hidden="true">
-              <span></span><span></span><span></span>
-            </div>
-            <div class="shell-tabs" role="tablist" aria-label="CLI output examples">
-              <button type="button" class="shell-tab active" data-cmd="scan" role="tab" aria-selected="true">scan</button>
-              <button type="button" class="shell-tab" data-cmd="info" role="tab" aria-selected="false">info audiorelay</button>
-              <button type="button" class="shell-tab" data-cmd="dryrun" role="tab" aria-selected="false">uninstall --dry-run</button>
-              <button type="button" class="shell-tab" data-cmd="leftovers" role="tab" aria-selected="false">leftovers</button>
-              <button type="button" class="shell-tab" data-cmd="safety" role="tab" aria-selected="false">safety block</button>
-            </div>
-            <button type="button" class="shell-replay" id="replayBtn" title="Replay typing">↻ Replay</button>
+    <!-- SECTION 01: DARK ARCHITECTURAL GRID + LIDAR POINT-CLOUD FIGURES + TACTILE FOLDER HERO -->
+    <section class="hero-grid-section" id="heroSection">
+      <div class="grid-bg" aria-hidden="true"></div>
+      <div class="hero-art-layer" id="heroArtLayer" aria-hidden="true">
+        <img src="hero-pointcloud.jpg" alt="" class="hero-art-img" id="heroArtImg" />
+      </div>
+      <canvas id="heroWaveCanvas" class="hero-wave-canvas" aria-hidden="true"></canvas>
+      <div class="hero-stage">
+        <div class="folder-wrap" id="folderWrap" data-cursor="EXPLORE">
+          <!-- Back metallic tab -->
+          <div class="folder-back">
+            <span class="folder-arrow">↘</span>
+            <span class="folder-mark">▲</span>
           </div>
-          <div class="shell-screen">
-            <div class="shell-prompt-line">
-              <span class="prompt-user">user@ubuntu</span><span class="prompt-sep">:</span><span class="prompt-dir">~</span><span class="prompt-sep">$</span>
-              <span id="termCmd"></span><span class="cursor" aria-hidden="true"></span>
+          <!-- Front tactile matte folder -->
+          <div class="folder-front">
+            <div class="folder-rim" aria-hidden="true"></div>
+            <div class="folder-meta-top mono">
+              <span>Rust Systems Engine</span>
+              <span>APT · Flatpak · Snap · AppImage · /opt</span>
             </div>
-            <pre class="shell-output" id="termOut"></pre>
+            <h1 class="folder-title">Uninstaller</h1>
+            <p class="folder-sub">
+              Solving GNOME’s <em>“Could not determine how the application was installed.”</em> — offline, evidence-verified, zero root GUI.
+            </p>
+            <div class="folder-actions">
+              <a class="btn-sharp btn-light" data-gh="deb" data-cursor="DOWNLOAD" href="https://github.com/Chandan-p-l/Linux-uninstaller/releases/download/v0.1.0/linux-uninstaller_0.1.0-1_amd64.deb">
+                Download .deb · 1.8 MB
+              </a>
+              <a class="btn-sharp btn-ghost-dark" data-cursor="GITHUB" href="https://github.com/Chandan-p-l/Linux-uninstaller" target="_blank" rel="noopener noreferrer">
+                View Source ↗
+              </a>
+            </div>
+            <div class="folder-year mono">
+              <span>2,965 RECORDS · UBUNTU 26.04.1 LTS</span>
+              <span id="heroTag">v0.1.0</span>
+            </div>
           </div>
         </div>
-        <p class="shell-caption">Captured read-only on Ubuntu 26.04.1 LTS (GNOME Shell 50.1 · Wayland · x86_64).</p>
+      </div>
+
+      <div class="hero-corner-bar mono">
+        <span>CHANDAN-P-L / LINUX-UNINSTALLER</span>
+        <span>GPL-3.0 · 100% OFFLINE · X86_64</span>
       </div>
     </section>
 
-    <!-- Measured Metrics Strip -->
-    <section class="metrics">
-      <div class="container metrics-grid">
-        <div class="metric reveal">
-          <div class="metric-value" data-count="2964" data-format="comma">2,964</div>
-          <div class="metric-label">Real records discovered in live Ubuntu 26.04 scan</div>
+    <!-- SECTION 02: SWISS PIXEL-MATRIX WORKBENCH (Cobalt Dither + Charcoal/Orange Live Matrix) -->
+    <section class="px-wb-section" id="cad">
+      <div class="px-wb-grid">
+        <!-- LEFT PANEL: Electric Cobalt Blue Ordered-Dither Poster (Ref A) -->
+        <div class="px-cobalt-panel" data-cursor="DITHER">
+          <canvas id="cobaltCanvas" class="px-cobalt-canvas" aria-hidden="true"></canvas>
+          <div class="px-cobalt-top mono">
+            <span>WORKBENCH · 01</span>
+            <span>UBUNTU 26.04.1</span>
+          </div>
+          <div class="px-cobalt-bottom">
+            <h2 class="px-cobalt-title">Every package,<br/>mapped.</h2>
+            <p class="px-cobalt-copy mono">
+              Pick a source to light up its cluster inside the live pixel matrix. Hover cells to inspect.
+            </p>
+            <div class="px-filters mono" id="pxFilters" role="tablist" aria-label="Filter source clusters">
+              <button type="button" class="px-fbtn active" data-src="all" role="tab" aria-selected="true">ALL · 2,965</button>
+              <button type="button" class="px-fbtn" data-src="apt" role="tab" aria-selected="false">APT · 2,907</button>
+              <button type="button" class="px-fbtn" data-src="snap" role="tab" aria-selected="false">SNAP · 31</button>
+              <button type="button" class="px-fbtn" data-src="pip" role="tab" aria-selected="false">PIP · 13</button>
+              <button type="button" class="px-fbtn" data-src="opt" role="tab" aria-selected="false">/OPT · 9</button>
+              <button type="button" class="px-fbtn" data-src="broken" role="tab" aria-selected="false">BROKEN · 3</button>
+            </div>
+          </div>
         </div>
-        <div class="metric reveal">
-          <div class="metric-value" data-count="1.8" data-decimals="1" data-suffix=" MB">1.8 MB</div>
-          <div class="metric-label">Stripped Debian package (target: &lt; 40 MB)</div>
-        </div>
-        <div class="metric reveal">
-          <div class="metric-value" data-count="11">11</div>
-          <div class="metric-label">Modular Rust workspace crates</div>
-        </div>
-        <div class="metric reveal">
-          <div class="metric-value" data-count="0">0</div>
-          <div class="metric-label">Cloud calls, telemetry, or root-GUI processes</div>
+
+        <!-- RIGHT PANEL: Charcoal Square-Cell Matrix + Orange Hotspots + Iconic Split Badge (Ref B) -->
+        <div class="px-map-panel" data-cursor="SCAN">
+          <canvas id="matrixCanvas" class="px-matrix-canvas" aria-label="Square pixel matrix of discovered packages"></canvas>
+
+          <!-- Iconic Split Orange/White Counter Badge -->
+          <div class="px-live-badge" id="pxLiveBadge">
+            <span class="px-badge-sq"><span class="px-badge-dot"></span></span>
+            <span class="px-badge-text" id="pxBadgeText">2,965 Records Indexed</span>
+          </div>
+
+          <!-- Bottom Real Evidence Strip -->
+          <div class="px-readout mono" id="pxReadout">
+            <div>
+              <span class="px-r-lbl">ACTIVE SOURCE</span>
+              <strong id="pxSrcName">ALL ADAPTERS</strong>
+            </div>
+            <div>
+              <span class="px-r-lbl">EXAMPLE RECORD</span>
+              <strong id="pxExample">manual:system:opt-audiorelay · dpkg:audiorelay</strong>
+            </div>
+            <div>
+              <span class="px-r-lbl">SAFETY</span>
+              <strong id="pxSafety">ZERO RAW DELETE</strong>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Install Hub -->
-    <section id="install" class="section">
+    <!-- SECTION 03: GLOWING EMERALD NODE-FLOW PIPELINE (Ref 2) -->
+    <section class="node-section" id="pipeline">
+      <div class="node-head container">
+        <span class="eyebrow mono">Architecture · Zero Root GUI</span>
+        <h2>Signal-traced safety pipeline.</h2>
+        <p class="node-sub">Every removal request passes through typed ownership evidence and independent Polkit re-validation.</p>
+      </div>
+
+      <div class="node-canvas-wrap">
+        <!-- Curved Glowing SVG Cables -->
+        <svg class="node-cables" viewBox="0 0 1100 620" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <filter id="emGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Discovery -> Ownership -->
+          <path id="c1" class="cable" d="M 270 155 C 360 155, 405 155, 495 155" />
+          <path class="cable-pulse" d="M 270 155 C 360 155, 405 155, 495 155" filter="url(#emGlow)" />
+          <!-- Ownership -> Safety Gate -->
+          <path id="c2" class="cable" d="M 595 225 C 595 310, 355 295, 355 375" />
+          <path class="cable-pulse p2" d="M 595 225 C 595 310, 355 295, 355 375" filter="url(#emGlow)" />
+          <!-- Ownership -> SQLite Cache -->
+          <path id="c3" class="cable cable-dim" d="M 695 225 C 695 305, 815 305, 815 375" />
+          <path class="cable-pulse p3" d="M 695 225 C 695 305, 815 305, 815 375" />
+          <!-- Side tool stub -->
+          <path class="cable cable-dim" d="M 790 155 C 865 155, 895 225, 955 225" />
+        </svg>
+
+        <!-- Node 1: Discovery -->
+        <div class="g-node n-disc" data-node="discovery" data-cursor="INSPECT">
+          <div class="n-glyph mono">⌘</div>
+          <div class="n-check">✓</div>
+          <div class="n-title">Discovery Engine</div>
+          <div class="n-cap mono">2,964 live records</div>
+        </div>
+
+        <!-- Node 2: Ownership -->
+        <div class="g-node n-own" data-node="ownership" data-cursor="INSPECT">
+          <div class="n-check">✓</div>
+          <div class="n-row">
+            <span class="n-ico">◈</span>
+            <div>
+              <div class="n-title">Ownership Verifier</div>
+              <div class="n-cap mono">Verified · Probable · Uncertain</div>
+            </div>
+          </div>
+          <div class="n-ports mono">
+            <span>Safety Gate</span>
+            <span>SQLite Cache</span>
+            <span>Backup</span>
+          </div>
+        </div>
+
+        <!-- Node 3: Active Emerald Polkit Safety Gate -->
+        <div class="g-node n-gate active" data-node="gate">
+          <div class="n-check">✓</div>
+          <div class="n-gate-head">
+            <span class="n-em-ico">🛡</span>
+            <div>
+              <div class="n-title">Polkit Safety Helper</div>
+              <div class="n-cap mono">linux-uninstaller-helper</div>
+            </div>
+          </div>
+          <label class="n-label mono" for="targetSelect">Test target path or package</label>
+          <select id="targetSelect" class="n-select mono" aria-label="Select target to validate">
+            <option value="etc">/etc</option>
+            <option value="systemd">systemd</option>
+            <option value="kernel">linux-image-7.0.0-48-generic</option>
+            <option value="ssh">~/.ssh</option>
+            <option value="audiorelay">/opt/audiorelay</option>
+            <option value="cache">~/.cache/audiorelay</option>
+            <option value="traversal">/opt/app/../etc</option>
+          </select>
+          <div class="n-verdict mono" id="nodeVerdict">
+            <span class="nv-dot blocked"></span>
+            <div>
+              <strong id="nvTitle">BLOCKED · PROTECTED ROOT</strong>
+              <p id="nvDetail">Refusing to delete protected system root: /etc</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Node 4: SQLite Cache -->
+        <div class="g-node n-db" data-node="db" data-cursor="INSPECT">
+          <div class="n-glyph mono">DB</div>
+          <div class="n-del">0600</div>
+          <div class="n-title">SQLite State Cache</div>
+          <div class="n-cap mono">~/.local/share/…/state.db</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 04: STARK MONOCHROME BAYER-DITHERED RETRO WINDOW (Ref 4) -->
+    <section class="dither-section" id="terminal">
+      <canvas id="ditherCanvas" class="dither-canvas" aria-hidden="true"></canvas>
+
+      <div class="retro-window" data-cursor="TERMINAL">
+        <div class="retro-bar mono">
+          <span class="retro-title">LINUX_UNINSTALLER.CLI</span>
+          <div class="retro-btns" aria-hidden="true">
+            <span>_</span><span>□</span><span>×</span>
+          </div>
+        </div>
+
+        <div class="retro-tabs mono" role="tablist" aria-label="CLI examples">
+          <button type="button" class="r-tab active" data-cmd="scan" role="tab" aria-selected="true">scan</button>
+          <button type="button" class="r-tab" data-cmd="info" role="tab" aria-selected="false">info</button>
+          <button type="button" class="r-tab" data-cmd="dryrun" role="tab" aria-selected="false">dry-run</button>
+          <button type="button" class="r-tab" data-cmd="leftovers" role="tab" aria-selected="false">leftovers</button>
+          <button type="button" class="r-tab" data-cmd="safety" role="tab" aria-selected="false">safety</button>
+        </div>
+
+        <div class="retro-body mono">
+          <div class="retro-cmd-line">$ <span id="retroCmd"></span><span class="retro-cur"></span></div>
+          <pre id="retroOut"></pre>
+        </div>
+      </div>
+
+      <p class="dither-cap mono">Move cursor to ripple the halftone field · Real read-only output from Ubuntu 26.04.1 LTS</p>
+    </section>
+
+    <!-- SECTION 05: SPLIT HALFTONE DOT-MATRIX CARDS (Ref 6) -->
+    <section class="halftone-section" id="features">
+      <div class="ht-grid">
+        <article class="ht-card ht-blue" data-cursor="VERIFIED">
+          <canvas class="ht-canvas" data-color="blue" aria-hidden="true"></canvas>
+          <div class="ht-inner">
+            <span class="ht-glyph">⠿</span>
+            <h2 class="serif">Verified by real package evidence, never guesswork.</h2>
+            <p class="mono ht-meta">dpkg -L · Flatpak IDs · Snap · Hardlink-safe sizing</p>
+          </div>
+        </article>
+
+        <article class="ht-card ht-amber" data-cursor="SAFETY">
+          <canvas class="ht-canvas" data-color="amber" aria-hidden="true"></canvas>
+          <div class="ht-inner">
+            <span class="ht-glyph">❖</span>
+            <h2 class="serif">Zero root GUI. Polkit guards every privileged path.</h2>
+            <p class="mono ht-meta">No shell interpolation · Traversal &amp; symlink checks</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 06: INSTALL & FORMATS (Clean Dark Architectural) -->
+    <section class="install-section" id="install">
+      <div class="grid-bg grid-bg-soft" aria-hidden="true"></div>
       <div class="container">
-        <div class="section-head">
+        <div class="inst-head">
           <div>
-            <span class="kicker">Install</span>
-            <h2>Install once. Delete the source folder.</h2>
-            <p class="section-desc">Prebuilt packages ship directly from GitHub Releases with SHA-256 verification and clean self-removal.</p>
+            <span class="eyebrow mono">Install Without Source Code</span>
+            <h2 class="serif">Drop the repo. Keep the binary.</h2>
           </div>
-          <a class="link-arrow" data-gh="releases" href="https://github.com/Chandan-p-l/Linux-uninstaller/releases" target="_blank" rel="noopener noreferrer">All Releases &amp; Checksums →</a>
+          <div class="inst-metrics mono">
+            <div><strong>1.8 MB</strong><span>.deb size</span></div>
+            <div><strong>2.4 MB</strong><span>.tar.gz</span></div>
+            <div><strong>11</strong><span>Rust crates</span></div>
+          </div>
         </div>
 
-        <div class="install-hub">
-          <div class="install-tabs" role="tablist" aria-label="Installation methods">
-            <button type="button" class="install-tab active" data-install="deb" role="tab" aria-selected="true">
-              <strong>Debian / Ubuntu</strong>
-              <span>Recommended · .deb</span>
-            </button>
-            <button type="button" class="install-tab" data-install="script" role="tab" aria-selected="false">
-              <strong>Quick Installer</strong>
-              <span>SHA-256 verified script</span>
-            </button>
-            <button type="button" class="install-tab" data-install="tar" role="tab" aria-selected="false">
-              <strong>Portable Archive</strong>
-              <span>Fedora / Arch / Any x86_64</span>
-            </button>
-            <button type="button" class="install-tab" data-install="source" role="tab" aria-selected="false">
-              <strong>Build from Source</strong>
-              <span>Cargo + dpkg-deb</span>
-            </button>
-          </div>
+        <div class="inst-tabs mono" role="tablist" aria-label="Install methods">
+          <button type="button" class="i-tab active" data-inst="deb" role="tab" aria-selected="true">01 · Debian / Ubuntu (.deb)</button>
+          <button type="button" class="i-tab" data-inst="script" role="tab" aria-selected="false">02 · install.sh (SHA-256)</button>
+          <button type="button" class="i-tab" data-inst="tar" role="tab" aria-selected="false">03 · Portable (.tar.gz)</button>
+          <button type="button" class="i-tab" data-inst="source" role="tab" aria-selected="false">04 · Build from Source</button>
+        </div>
 
-          <div class="install-panel" id="installPanel">
-            <!-- Populated by app.js -->
-          </div>
+        <div class="inst-box" id="instBox"></div>
+
+        <div class="format-strip mono">
+          <span><strong>APT/DEB</strong> Discovery + Dry-run</span>
+          <span><strong>Flatpak</strong> Discovery + Dry-run</span>
+          <span><strong>Snap</strong> Discovery + Dry-run</span>
+          <span><strong>/opt</strong> Discovery + Dry-run</span>
+          <span><strong>AppImage</strong> Discovery + Dry-run</span>
+          <span><strong>Cargo / NPM / pip</strong> Discovery + Dry-run</span>
+          <span><strong>Broken .desktop</strong> Discovery + Dry-run</span>
+          <span class="dim">Live removal · Phase 2 · RPM/Pacman/pipx · Stub</span>
         </div>
       </div>
     </section>
 
-    <!-- Bento Architecture Highlights -->
-    <section class="section section-muted">
-      <div class="container">
-        <span class="kicker">Architecture</span>
-        <h2>Designed like a systems tool, not a shell wrapper.</h2>
-
-        <div class="bento">
-          <article class="bento-card bento-wide">
-            <div class="bento-tag">Evidence Engine</div>
-            <h3>Three-tier file ownership classification</h3>
-            <p>Never deletes files by naive fuzzy name matching. Every discovered path carries structured provenance so you know exactly why it is listed.</p>
-            <div class="tier-list">
-              <div class="tier">
-                <span class="tier-badge verified">Verified</span>
-                <span>Package DB (<code>dpkg -L</code>), Flatpak sandbox IDs, Snap user data, exact desktop→binary link.</span>
-              </div>
-              <div class="tier">
-                <span class="tier-badge probable">Probable</span>
-                <span>Exact app identifier match inside XDG config, cache, data, or state directories. Requires review.</span>
-              </div>
-              <div class="tier">
-                <span class="tier-badge uncertain">Uncertain</span>
-                <span>Partial name similarity. Always unselected — never eligible for automatic removal.</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="bento-card">
-            <div class="bento-tag">Privilege Separation</div>
-            <h3>Polkit helper boundary</h3>
-            <p>The CLI and future GTK4 UI never run as root. Privileged requests go through <code>linux-uninstaller-helper</code>, which independently re-runs every safety rule over typed JSON.</p>
-          </article>
-
-          <article class="bento-card">
-            <div class="bento-tag">Storage</div>
-            <h3>Hardlink-safe sizing</h3>
-            <p>Walks with <code>(st_dev, st_ino)</code> inode deduplication, respects mount boundaries, and separates logical vs. allocated bytes without double counting.</p>
-          </article>
-
-          <article class="bento-card">
-            <div class="bento-tag">Desktop Parser</div>
-            <h3>Zero shell execution</h3>
-            <p>Tokenizes freedesktop <code>.desktop</code> <code>Exec=</code> fields in pure Rust. Shell metacharacters like <code>$(id)</code> or <code>;</code> stay literal text — never evaluated.</p>
-          </article>
-
-          <article class="bento-card">
-            <div class="bento-tag">Caching</div>
-            <h3>Private SQLite state</h3>
-            <p>Persists scanned apps, history, and backup manifests at <code>~/.local/share/linux-uninstaller/state.db</code> with <code>0700</code> / <code>0600</code> permissions.</p>
-          </article>
+    <!-- SECTION 07: STIPPLED 3D PARTICLE TERRAIN WAVE + 4-COLUMN FOOTER (Ref 5) -->
+    <footer class="wave-footer">
+      <div class="wave-wrap">
+        <canvas id="waveCanvas" class="wave-canvas" aria-hidden="true"></canvas>
+        <div class="wave-cta container">
+          <div class="wave-headline">
+            <span class="muted-word">Cleanly remove</span> <span class="bright-word">every app</span><br/>
+            <span class="muted-word">without leaving<br/>traces behind</span>
+          </div>
+          <a class="btn-sharp btn-white" data-gh="deb" data-cursor="DOWNLOAD" href="https://github.com/Chandan-p-l/Linux-uninstaller/releases/download/v0.1.0/linux-uninstaller_0.1.0-1_amd64.deb">
+            Download v0.1.0 .deb
+          </a>
         </div>
       </div>
-    </section>
 
-    <!-- Interactive Mode Comparator -->
-    <section id="modes" class="section">
-      <div class="container">
-        <span class="kicker">Uninstall Modes</span>
-        <h2>Three modes. Explicit control on every file.</h2>
-        <p class="section-desc">Compare how each mode handles binaries, package-manager records, user settings, and residual data.</p>
-
-        <div class="mode-switch" role="tablist" aria-label="Uninstall modes">
-          <button type="button" class="mode-btn active" data-mode="normal" role="tab" aria-selected="true">Normal</button>
-          <button type="button" class="mode-btn" data-mode="complete" role="tab" aria-selected="false">Complete</button>
-          <button type="button" class="mode-btn" data-mode="force" role="tab" aria-selected="false">Force</button>
-        </div>
-
-        <div class="mode-card" id="modeCard">
-          <!-- Populated by app.js -->
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Safety Inspector -->
-    <section id="safety" class="section section-muted">
-      <div class="container safety-layout">
+      <div class="footer-cols container mono">
         <div>
-          <span class="kicker">Safety Policy</span>
-          <h2>Hard guardrails you can test right here.</h2>
-          <p class="section-desc">
-            Select a sample target to inspect how <code>lu-safety</code> and <code>linux-uninstaller-helper</code>
-            decide whether an action is blocked, delegated, or eligible for review.
-          </p>
-          <div class="target-chips" id="targetChips">
-            <button type="button" class="chip active" data-target="etc">/etc</button>
-            <button type="button" class="chip" data-target="systemd">systemd</button>
-            <button type="button" class="chip" data-target="kernel">linux-image-7.0.0</button>
-            <button type="button" class="chip" data-target="ssh">~/.ssh</button>
-            <button type="button" class="chip" data-target="audiorelay">/opt/audiorelay</button>
-            <button type="button" class="chip" data-target="cache">~/.cache/audiorelay</button>
-            <button type="button" class="chip" data-target="traversal">/opt/app/../etc</button>
-          </div>
+          <div class="f-head">Engine</div>
+          <a href="#cad">CAD Workbench</a>
+          <a href="#pipeline">Safety Pipeline</a>
+          <a href="#terminal">CLI Reference</a>
+          <a href="#install">Install Hub</a>
         </div>
-
-        <div class="verdict-card" id="verdictCard" aria-live="polite">
-          <!-- Populated by app.js -->
+        <div>
+          <div class="f-head">Formats</div>
+          <a href="#install">APT &amp; DEB</a>
+          <a href="#install">Flatpak (Sys/User)</a>
+          <a href="#install">Snap &amp; AppImage</a>
+          <a href="#install">Manual /opt &amp; Dev</a>
         </div>
-      </div>
-    </section>
-
-    <!-- Format Support Matrix -->
-    <section id="matrix" class="section">
-      <div class="container">
-        <span class="kicker">Honest Scope</span>
-        <h2>Format support matrix</h2>
-        <p class="section-desc">Features are marked supported only after implementation and live verification.</p>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Installation Method</th>
-                <th>Discovery</th>
-                <th>Dry-Run Plan</th>
-                <th>Live Removal</th>
-                <th>Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>APT / DEB</strong></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge phase">Phase 2</span></td>
-                <td>Reads <code>Essential</code>, <code>Protected</code>, <code>dpkg -L</code>, and <code>rc</code> leftovers.</td>
-              </tr>
-              <tr>
-                <td><strong>Flatpak (System &amp; User)</strong></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge phase">Phase 2</span></td>
-                <td>Correlates desktop entries &amp; <code>~/.var/app</code> sandbox dirs.</td>
-              </tr>
-              <tr>
-                <td><strong>Snap</strong></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge phase">Phase 2</span></td>
-                <td>Protects core/base/gnome runtime snaps by default.</td>
-              </tr>
-              <tr>
-                <td><strong>Manual / <code>/opt</code></strong></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge phase">Phase 2</span></td>
-                <td>Cross-checks <code>dpkg-query -S</code> before allowing raw deletion.</td>
-              </tr>
-              <tr>
-                <td><strong>AppImage</strong></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge phase">Phase 2</span></td>
-                <td>Scans user dirs &amp; mounted external storage.</td>
-              </tr>
-              <tr>
-                <td><strong>Cargo / NPM / pip (user)</strong></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge phase">Phase 2</span></td>
-                <td>Reads <code>.crates2.json</code>, <code>npm -g</code>, and <code>pip --user</code>.</td>
-              </tr>
-              <tr>
-                <td><strong>Broken Desktop Entries</strong></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge ok">Verified</span></td>
-                <td><span class="pill-badge phase">Phase 2</span></td>
-                <td>Flags missing executable targets without running them.</td>
-              </tr>
-              <tr>
-                <td><strong>RPM/DNF, Pacman/AUR, pipx</strong></td>
-                <td><span class="pill-badge muted">Graceful stub</span></td>
-                <td><span class="pill-badge muted">Planned</span></td>
-                <td><span class="pill-badge muted">Planned</span></td>
-                <td>Detected safely without errors on Ubuntu/Debian.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div>
+          <div class="f-head">Docs</div>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture</a>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Model</a>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller/blob/main/docs/IMPLEMENTATION_PLAN.md" target="_blank" rel="noopener noreferrer">Roadmap</a>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller/blob/main/docs/PROGRESS.md" target="_blank" rel="noopener noreferrer">Progress</a>
+        </div>
+        <div>
+          <div class="f-head">GitHub</div>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller" target="_blank" rel="noopener noreferrer">Repository ↗</a>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller/actions" target="_blank" rel="noopener noreferrer">Actions CI</a>
+          <a href="https://github.com/Chandan-p-l/Linux-uninstaller/issues" target="_blank" rel="noopener noreferrer">Report Issue</a>
         </div>
       </div>
-    </section>
 
-    <!-- Roadmap -->
-    <section id="roadmap" class="section section-muted">
-      <div class="container">
-        <span class="kicker">Roadmap</span>
-        <h2>From solid engine to native desktop app</h2>
-        <div class="roadmap-grid">
-          <div class="phase done">
-            <div class="phase-num">Phase 1 · Done</div>
-            <h3>Discovery, Safety &amp; CLI</h3>
-            <p>11-crate Rust workspace, SQLite cache, 2,964-app live scan, dry-run planning, <code>.deb</code> &amp; tarball packaging.</p>
-          </div>
-          <div class="phase next">
-            <div class="phase-num">Phase 2 · Next</div>
-            <h3>Safe Removal &amp; Polkit</h3>
-            <p>Live Normal/Complete execution, <code>O_NOFOLLOW</code> TOCTOU defense, lock checks, sandboxed security tests.</p>
-          </div>
-          <div class="phase">
-            <div class="phase-num">Phase 3</div>
-            <h3>GTK4 + Libadwaita GUI</h3>
-            <p>Native GNOME split-view app, icons, search/filters, removal previews, and real staged progress.</p>
-          </div>
-          <div class="phase">
-            <div class="phase-num">Phase 4–6</div>
-            <h3>Cleaning, GNOME Ext &amp; Release</h3>
-            <p>Force uninstall, residual cleaner, storage analyzer, backup/restore, startup manager, GNOME Shell extension.</p>
-          </div>
-        </div>
+      <div class="footer-bottom container mono">
+        <span>© 2026 UNIVERSAL LINUX UNINSTALLER · GPL-3.0-OR-LATER</span>
+        <span>X86_64 LINUX · NO TELEMETRY · 100% OFFLINE</span>
       </div>
-    </section>
-
-    <!-- GitHub CTA Band -->
-    <section class="section">
-      <div class="container">
-        <div class="github-band">
-          <div>
-            <h2>Open source on GitHub</h2>
-            <p>Inspect the Rust codebase, review security invariants, file issues, or grab the latest compiled <code>.deb</code> release.</p>
-            <div class="repo-path">git clone git@github.com:Chandan-p-l/Linux-uninstaller.git</div>
-          </div>
-          <div class="github-actions">
-            <a class="btn btn-primary" href="https://github.com/Chandan-p-l/Linux-uninstaller" target="_blank" rel="noopener noreferrer">
-              Open Repository →
-            </a>
-            <a class="btn btn-outline" href="https://github.com/Chandan-p-l/Linux-uninstaller/issues" target="_blank" rel="noopener noreferrer">
-              Report Issue
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
+    </footer>
   </main>
-
-  <footer class="footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <img src="icon.svg" alt="" width="22" height="22" />
-        <span>Universal Linux Uninstaller</span>
-        <span class="sep">·</span>
-        <span>GPL-3.0-or-later</span>
-      </div>
-      <div class="footer-links">
-        <a href="https://github.com/Chandan-p-l/Linux-uninstaller" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/Chandan-p-l/Linux-uninstaller/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/Chandan-p-l/Linux-uninstaller/blob/main/docs/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>
-        <a href="https://github.com/Chandan-p-l/Linux-uninstaller/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture</a>
-      </div>
-    </div>
-  </footer>
 
   <script src="app.js"></script>
 </body>
