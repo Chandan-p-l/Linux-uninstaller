@@ -1,0 +1,22 @@
+[package]
+name = "linux-uninstaller-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "linux-uninstaller"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+lu-backup.workspace = true
+lu-core.workspace = true
+lu-database.workspace = true
+lu-discovery.workspace = true
+lu-uninstall.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,51 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/safety",
+    "crates/scanner",
+    "crates/ownership",
+    "crates/adapters",
+    "crates/discovery",
+    "crates/database",
+    "crates/backup",
+    "crates/uninstall",
+    "crates/privileged-helper",
+    "crates/cli",
+]
+# Note: crates/gui requires system dev headers (libgtk-4-dev, libadwaita-1-dev, libglib2.0-dev).
+# It is excluded from default workspace builds until those headers are installed.
+exclude = [
+    "crates/gui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.85"
+
+[workspace.dependencies]
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+dirs = "6.0"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+walkdir = "2.5"
+
+# Workspace crates
+lu-core = { path = "crates/core" }
+lu-safety = { path = "crates/safety" }
+lu-scanner = { path = "crates/scanner" }
+lu-ownership = { path = "crates/ownership" }
+lu-adapters = { path = "crates/adapters" }
+lu-discovery = { path = "crates/discovery" }
+lu-database = { path = "crates/database" }
+lu-backup = { path = "crates/backup" }
+lu-uninstall = { path = "crates/uninstall" }
+lu-privileged-helper = { path = "crates/privileged-helper" }

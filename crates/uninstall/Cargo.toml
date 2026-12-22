@@ -1,0 +1,12 @@
+[package]
+name = "lu-uninstall"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lu-core.workspace = true
+lu-discovery.workspace = true
+lu-ownership.workspace = true
+lu-safety.workspace = true
+tracing.workspace = true

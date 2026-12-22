@@ -1,0 +1,15 @@
+Package: linux-uninstaller
+Version: 0.1.0-1
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: Universal Linux Uninstaller Contributors <maintainers@example.invalid>
+Depends: libc6 (>= 2.35), polkitd | policykit-1
+Recommends: flatpak, snapd
+Homepage: https://github.com/Chandan-p-l/Linux-uninstaller
+Description: Universal offline Linux application uninstaller
+ Discovers, inspects, safely plans uninstallations, and detects residual files
+ across APT/DEB, Flatpak (system and user), Snap, AppImage, manual /opt
+ installs, Cargo, NPM global, Python pip (user), and broken desktop entries.
+ Includes an evidence-based ownership engine, strict system protection policies,
+ SQLite caching, and a Polkit-ready privileged validation helper.

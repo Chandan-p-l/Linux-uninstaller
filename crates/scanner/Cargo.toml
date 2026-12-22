@@ -1,0 +1,11 @@
+[package]
+name = "lu-scanner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lu-core.workspace = true
+lu-safety.workspace = true
+tracing.workspace = true
+walkdir.workspace = true

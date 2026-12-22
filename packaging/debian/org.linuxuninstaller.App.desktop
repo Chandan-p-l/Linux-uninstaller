@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Universal Linux Uninstaller
+GenericName=Application Uninstaller
+Comment=Discover, inspect, and safely uninstall Linux applications across package formats
+Exec=linux-uninstaller list
+Icon=org.linuxuninstaller.App
+Terminal=true
+Categories=System;Settings;PackageManager;Utility;
+Keywords=uninstall;remove;clean;residual;apt;deb;flatpak;snap;appimage;
+StartupNotify=false

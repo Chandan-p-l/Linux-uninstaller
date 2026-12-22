@@ -1,0 +1,11 @@
+/target/
+/dist/
+/media/*.mp4
+/media/frames/
+**/*.rs.bk
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+*.swp
+*.log

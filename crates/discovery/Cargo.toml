@@ -1,0 +1,12 @@
+[package]
+name = "lu-discovery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+lu-adapters.workspace = true
+lu-core.workspace = true
+lu-scanner.workspace = true
+tracing.workspace = true

@@ -1,0 +1,13 @@
+[package]
+name = "lu-ownership"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+lu-core.workspace = true
+lu-safety.workspace = true
+lu-scanner.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true

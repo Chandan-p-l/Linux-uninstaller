@@ -1,0 +1,9 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: linux-uninstaller
+Source: https://github.com/Chandan-p-l/Linux-uninstaller
+
+Files: *
+Copyright: 2026 Universal Linux Uninstaller Contributors
+License: GPL-3.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in `/usr/share/common-licenses/GPL-3'.
