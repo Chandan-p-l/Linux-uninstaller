@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Locate the native GTK4 + Libadwaita GUI script whether installed via .deb,
+# portable tarball, or run directly from the source repository.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ -f "/usr/share/linux-uninstaller/gui.py" ]]; then
+  exec python3 /usr/share/linux-uninstaller/gui.py "$@"
+elif [[ -f "$SCRIPT_DIR/../share/linux-uninstaller/gui.py" ]]; then
+  exec python3 "$SCRIPT_DIR/../share/linux-uninstaller/gui.py" "$@"
+elif [[ -f "$SCRIPT_DIR/linux_uninstaller_gui.py" ]]; then
+  exec python3 "$SCRIPT_DIR/linux_uninstaller_gui.py" "$@"
+else
+  echo "Error: Could not find Universal Linux Uninstaller GUI module." >&2
+  exit 1
+fi

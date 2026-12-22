@@ -5,8 +5,8 @@ const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const finePointer = window.matchMedia("(pointer: fine)").matches;
 
 let releaseAssets = {
-  deb: `${RELEASES_URL}/download/v0.1.0/linux-uninstaller_0.1.0-1_amd64.deb`,
-  tar: `${RELEASES_URL}/download/v0.1.0/linux-uninstaller-0.1.0-x86_64-unknown-linux-gnu.tar.gz`,
+  deb: `${RELEASES_URL}/download/v0.2.0/linux-uninstaller_0.2.0-1_amd64.deb`,
+  tar: `${RELEASES_URL}/download/v0.2.0/linux-uninstaller-0.2.0-x86_64-unknown-linux-gnu.tar.gz`,
 };
 
 /* ---------------- 1. Precision Dual-Layer Cursor ---------------- */
@@ -598,8 +598,8 @@ function initInstallHub() {
   const methods = {
     deb: {
       desc: "Recommended for Ubuntu 26.04 LTS, Debian, and Linux Mint. Installs CLI, Polkit helper, icon, and .desktop entry — removable cleanly with APT.",
-      cmds: ["sudo apt install ./linux-uninstaller_0.1.0-1_amd64.deb", "sudo apt remove linux-uninstaller"],
-      foot: "1.8 MB stripped · SHA-256 verified",
+      cmds: ["sudo apt install ./linux-uninstaller_0.2.0-1_amd64.deb", "sudo apt remove linux-uninstaller"],
+      foot: "1.9 MB · Native GTK4/Libadwaita GUI + Rust CLI · SHA-256 verified",
       label: "Download .deb",
       key: "deb",
     },
@@ -612,7 +612,7 @@ function initInstallHub() {
     },
     tar: {
       desc: "Portable archive for Fedora, Arch, openSUSE, and any x86_64 distro — zero system modifications.",
-      cmds: ["tar -xzf linux-uninstaller-0.1.0-x86_64-unknown-linux-gnu.tar.gz", "install -m 755 linux-uninstaller-*/bin/linux-uninstaller ~/.local/bin/"],
+      cmds: ["tar -xzf linux-uninstaller-0.2.0-x86_64-unknown-linux-gnu.tar.gz", "install -m 755 linux-uninstaller-*/bin/linux-uninstaller* ~/.local/bin/"],
       foot: "2.4 MB archive · bundled SQLite",
       label: "Download .tar.gz",
       key: "tar",

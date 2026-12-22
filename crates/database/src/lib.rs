@@ -286,6 +286,34 @@ impl Database {
             .optional()
             .map_err(|e| CoreError::Database(e.to_string()))
     }
+
+    pub fn list_backups(&self, limit: usize) -> Result<Vec<BackupRecord>> {
+        let mut stmt = self
+            .conn
+            .prepare(
+                "SELECT id, app_id, backup_path, manifest_path, size_bytes, contains_data_only, created_at
+                 FROM backups ORDER BY created_at DESC LIMIT ?1",
+            )
+            .map_err(|e| CoreError::Database(e.to_string()))?;
+        let rows = stmt
+            .query_map(params![limit as i64], |row| {
+                let ts: String = row.get(6)?;
+                Ok(BackupRecord {
+                    id: row.get(0)?,
+                    app_id: row.get(1)?,
+                    backup_path: PathBuf::from(row.get::<_, String>(2)?),
+                    manifest_path: PathBuf::from(row.get::<_, String>(3)?),
+                    size_bytes: row.get::<_, i64>(4)?.max(0) as u64,
+                    contains_data_only: row.get::<_, i32>(5)? != 0,
+                    created_at: DateTime::parse_from_rfc3339(&ts)
+                        .map(|d| d.with_timezone(&Utc))
+                        .unwrap_or_else(|_| Utc::now()),
+                })
+            })
+            .map_err(|e| CoreError::Database(e.to_string()))?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|e| CoreError::Database(e.to_string()))
+    }
 }
 
 #[cfg(test)]

@@ -18,11 +18,13 @@ Discover, inspect, safely plan removals, and detect residual files across **APT/
 
 ### Option 1: Ubuntu / Debian (`.deb`)
 
-Download `linux-uninstaller_0.1.0-1_amd64.deb` from [GitHub Releases](https://github.com/Chandan-p-l/Linux-uninstaller/releases):
+Download `linux-uninstaller_0.2.0-1_amd64.deb` from [GitHub Releases](https://github.com/Chandan-p-l/Linux-uninstaller/releases):
 
 ```bash
-sudo apt install ./linux-uninstaller_0.1.0-1_amd64.deb
+sudo apt install ./linux-uninstaller_0.2.0-1_amd64.deb
 ```
+
+Launch **Universal Linux Uninstaller** from your GNOME application grid (or run `linux-uninstaller-gui` / `linux-uninstaller`). It ships with a native GTK4 + Libadwaita desktop app backed by the offline Rust engine.
 
 Cleanly uninstall anytime:
 
@@ -39,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/Chandan-p-l/Linux-uninstaller/main/
 ### Option 3: Portable Archive (`.tar.gz`)
 
 ```bash
-tar -xzf linux-uninstaller-0.1.0-x86_64-unknown-linux-gnu.tar.gz
+tar -xzf linux-uninstaller-0.2.0-x86_64-unknown-linux-gnu.tar.gz
 install -m 755 linux-uninstaller-*/bin/linux-uninstaller ~/.local/bin/
 ```
 
@@ -50,8 +52,8 @@ bash scripts/build-deb.sh
 ```
 
 Generates inside `dist/`:
-- `linux-uninstaller_0.1.0-1_amd64.deb` (~1.8 MB)
-- `linux-uninstaller-0.1.0-x86_64-unknown-linux-gnu.tar.gz` (~2.4 MB)
+- `linux-uninstaller_0.2.0-1_amd64.deb` (~1.9 MB)
+- `linux-uninstaller-0.2.0-x86_64-unknown-linux-gnu.tar.gz` (~2.4 MB)
 - `SHA256SUMS`
 
 ## Quick Start

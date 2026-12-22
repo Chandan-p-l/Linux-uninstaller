@@ -1,15 +1,33 @@
 use lu_core::CoreError;
 use serde::{Deserialize, Serialize};
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// Typed, shell-free IPC request accepted by `linux-uninstaller-helper` over stdin.
 /// Every request is independently re-validated against `lu-safety`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum PrivilegedRequest {
-    ValidatePackageRemoval { package: String },
-    ValidatePathDeletion { path: PathBuf },
+    ValidatePackageRemoval {
+        package: String,
+    },
+    ValidatePathDeletion {
+        path: PathBuf,
+    },
+    RemoveAptPackage {
+        package: String,
+        #[serde(default)]
+        purge: bool,
+    },
+    RemoveSnapPackage {
+        package: String,
+        #[serde(default)]
+        purge: bool,
+    },
+    RemoveVerifiedPath {
+        path: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -18,24 +36,121 @@ pub struct PrivilegedResponse {
     pub message: String,
 }
 
+fn check_dpkg_flags(pkg: &str) -> Result<(bool, bool), CoreError> {
+    let Ok(out) = Command::new("dpkg-query")
+        .args(["-W", "-f=${Essential}|${Protected}", pkg])
+        .output()
+    else {
+        return Ok((false, false));
+    };
+    if !out.status.success() {
+        return Ok((false, false));
+    }
+    let s = String::from_utf8_lossy(&out.stdout);
+    let mut parts = s.trim().split('|');
+    let essential = parts.next().unwrap_or("") == "yes";
+    let protected = parts.next().unwrap_or("") == "yes";
+    Ok((essential, protected))
+}
+
+fn remove_path_safely(path: &Path) -> Result<String, CoreError> {
+    let validated = lu_safety::validate_deletion_path(path, None)?;
+    // Enforce conservative system-scope allowlist: helper only deletes verified leaf targets
+    // inside /opt/<app> or /usr/local/... or desktop entries under /usr/share/applications/*.desktop.
+    let allowed = (validated.starts_with("/opt/") && validated.components().count() >= 3)
+        || (validated.starts_with("/usr/local/") && validated.components().count() >= 4)
+        || (validated.starts_with("/usr/share/applications/")
+            && validated.extension().and_then(|e| e.to_str()) == Some("desktop"));
+    if !allowed {
+        return Err(CoreError::SafetyRejected(format!(
+            "Privileged helper refuses to directly delete path outside allowed roots: {}",
+            validated.display()
+        )));
+    }
+    let meta = std::fs::symlink_metadata(&validated).map_err(|source| CoreError::Io {
+        path: validated.display().to_string(),
+        source,
+    })?;
+    if meta.file_type().is_symlink() || meta.is_file() {
+        std::fs::remove_file(&validated).map_err(|source| CoreError::Io {
+            path: validated.display().to_string(),
+            source,
+        })?;
+    } else if meta.is_dir() {
+        std::fs::remove_dir_all(&validated).map_err(|source| CoreError::Io {
+            path: validated.display().to_string(),
+            source,
+        })?;
+    }
+    Ok(format!("Removed verified path: {}", validated.display()))
+}
+
 fn handle(req: PrivilegedRequest) -> Result<String, CoreError> {
     match req {
         PrivilegedRequest::ValidatePackageRemoval { package } => {
             lu_safety::validate_package_identifier(&package)?;
-            if let Some(reason) = lu_safety::is_protected_package(&package, false, false) {
+            let (ess, prot) = check_dpkg_flags(&package)?;
+            if let Some(reason) = lu_safety::is_protected_package(&package, ess, prot) {
                 return Err(CoreError::SafetyRejected(reason));
             }
             Ok(format!(
-                "Package '{package}' passed privileged safety validation (execution staged in Phase 2)"
+                "Package '{package}' passed privileged safety validation"
             ))
         }
         PrivilegedRequest::ValidatePathDeletion { path } => {
             let canonical = lu_safety::validate_deletion_path(&path, None)?;
             Ok(format!(
-                "Path '{}' passed privileged safety validation (execution staged in Phase 2)",
+                "Path '{}' passed privileged safety validation",
                 canonical.display()
             ))
         }
+        PrivilegedRequest::RemoveAptPackage { package, purge } => {
+            lu_safety::validate_package_identifier(&package)?;
+            let (ess, prot) = check_dpkg_flags(&package)?;
+            if let Some(reason) = lu_safety::is_protected_package(&package, ess, prot) {
+                return Err(CoreError::SafetyRejected(reason));
+            }
+            if lu_safety::is_dpkg_locked() {
+                return Err(CoreError::UninstallFailed(
+                    "dpkg/apt lock is currently held by another process".into(),
+                ));
+            }
+            let subcmd = if purge { "purge" } else { "remove" };
+            let out = Command::new("apt-get")
+                .args([subcmd, "-y", "--", &package])
+                .env("DEBIAN_FRONTEND", "noninteractive")
+                .output()
+                .map_err(|e| CoreError::UninstallFailed(format!("apt-get failed to start: {e}")))?;
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                return Err(CoreError::UninstallFailed(format!(
+                    "apt-get {subcmd} failed: {}",
+                    stderr.trim()
+                )));
+            }
+            Ok(format!("Successfully ran apt-get {subcmd} for '{package}'"))
+        }
+        PrivilegedRequest::RemoveSnapPackage { package, purge } => {
+            lu_safety::validate_package_identifier(&package)?;
+            let mut args = vec!["remove"];
+            if purge {
+                args.push("--purge");
+            }
+            args.push(&package);
+            let out = Command::new("snap")
+                .args(&args)
+                .output()
+                .map_err(|e| CoreError::UninstallFailed(format!("snap failed to start: {e}")))?;
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                return Err(CoreError::UninstallFailed(format!(
+                    "snap remove failed: {}",
+                    stderr.trim()
+                )));
+            }
+            Ok(format!("Successfully removed snap '{package}'"))
+        }
+        PrivilegedRequest::RemoveVerifiedPath { path } => remove_path_safely(&path),
     }
 }
 

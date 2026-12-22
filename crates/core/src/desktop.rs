@@ -115,7 +115,18 @@ fn push_token_filtering_field_codes(tokens: &mut Vec<String>, token: String) {
         && token.starts_with('%')
         && matches!(
             token.as_bytes()[1],
-            b'f' | b'F' | b'u' | b'U' | b'd' | b'D' | b'n' | b'N' | b'i' | b'c' | b'k' | b'v' | b'm'
+            b'f' | b'F'
+                | b'u'
+                | b'U'
+                | b'd'
+                | b'D'
+                | b'n'
+                | b'N'
+                | b'i'
+                | b'c'
+                | b'k'
+                | b'v'
+                | b'm'
         );
     if !is_field_code && !token.is_empty() {
         tokens.push(token);
@@ -159,10 +170,7 @@ pub fn parse_desktop_str(path: &Path, content: &str) -> Result<DesktopEntry> {
         .get("Name")
         .cloned()
         .filter(|s| !s.is_empty())
-        .or_else(|| {
-            path.file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-        })
+        .or_else(|| path.file_stem().map(|s| s.to_string_lossy().into_owned()))
         .unwrap_or_else(|| "Unknown".to_string());
 
     let entry_type = fields
@@ -201,10 +209,7 @@ pub fn parse_desktop_str(path: &Path, content: &str) -> Result<DesktopEntry> {
         .map(|v| v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
 
-    let flatpak_id = fields
-        .get("X-Flatpak")
-        .cloned()
-        .filter(|s| !s.is_empty());
+    let flatpak_id = fields.get("X-Flatpak").cloned().filter(|s| !s.is_empty());
     let snap_name = fields
         .get("X-SnapInstanceName")
         .cloned()
@@ -299,8 +304,14 @@ Categories=AudioVideo;Audio;
         let entry = parse_desktop_str(Path::new("/tmp/audiorelay-AudioRelay.desktop"), sample)
             .expect("valid desktop entry");
         assert_eq!(entry.name, "AudioRelay");
-        assert_eq!(entry.primary_executable(), Some("/opt/audiorelay/bin/AudioRelay"));
-        assert_eq!(entry.icon.as_deref(), Some("/opt/audiorelay/lib/AudioRelay.png"));
+        assert_eq!(
+            entry.primary_executable(),
+            Some("/opt/audiorelay/bin/AudioRelay")
+        );
+        assert_eq!(
+            entry.icon.as_deref(),
+            Some("/opt/audiorelay/lib/AudioRelay.png")
+        );
         assert_eq!(entry.categories, vec!["AudioVideo", "Audio"]);
     }
 }

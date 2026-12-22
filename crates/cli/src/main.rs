@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use chrono::Utc;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use lu_core::{
     AdapterAvailability, ApplicationRecord, DiscoveryContext, InstallationMethod, UninstallMode,
     XdgPaths,
@@ -9,6 +9,9 @@ use lu_database::Database;
 use lu_discovery::DiscoveryEngine;
 use lu_uninstall::UninstallEngine;
 use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
 
 #[derive(Parser)]
 #[command(
@@ -22,11 +25,13 @@ struct Cli {
     json: bool,
 
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Launch the native GTK4 / Libadwaita desktop application.
+    Gui,
     /// Show detected package managers and adapter availability.
     Adapters,
     /// Scan installed applications across all available adapters and update the SQLite cache.
@@ -49,7 +54,7 @@ enum Commands {
     },
     /// Inspect detailed metadata and evidence for a single application ID.
     Info { app_id: String },
-    /// Plan (or dry-run) uninstalling an application.
+    /// Plan, dry-run, or execute uninstalling an application.
     Uninstall {
         app_id: String,
         #[arg(long, conflicts_with_all = ["complete", "force"])]
@@ -59,8 +64,11 @@ enum Commands {
         #[arg(long, conflicts_with_all = ["normal", "complete"])]
         force: bool,
         /// Show exact planned operations without modifying the filesystem.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "yes")]
         dry_run: bool,
+        /// Explicitly authorize executing the planned removal (privileged actions use Polkit pkexec).
+        #[arg(long)]
+        yes: bool,
     },
     /// Scan for leftover configs, orphaned desktop entries, broken autostart entries, and broken symlinks.
     Leftovers,
@@ -69,10 +77,91 @@ enum Commands {
         #[arg(long, default_value_t = 25)]
         limit: usize,
     },
+    /// List stored backup snapshot records.
+    Backups {
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
+    },
     /// Create a metadata snapshot backup record for an application.
     Backup { app_id: String },
-    /// Inspect a backup record (full data restoration is staged in Phase 4).
+    /// Inspect a backup record (full archive restoration is staged in Phase 4).
     Restore { backup_id: String },
+}
+
+fn launch_gui() -> Result<()> {
+    let candidates = [
+        "/usr/bin/linux-uninstaller-gui".to_string(),
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| {
+                p.parent()
+                    .map(|d| d.join("linux-uninstaller-gui").display().to_string())
+            })
+            .unwrap_or_default(),
+        "linux-uninstaller-gui".to_string(),
+    ];
+
+    for bin in candidates {
+        if bin.is_empty() {
+            continue;
+        }
+        if bin.starts_with('/') && !Path::new(&bin).exists() {
+            continue;
+        }
+        if let Ok(status) = Command::new(&bin).status() {
+            if status.success() {
+                return Ok(());
+            }
+            anyhow::bail!("desktop app exited with status {status}");
+        }
+    }
+
+    anyhow::bail!(
+        "desktop GUI launcher 'linux-uninstaller-gui' was not found; ensure python3-gi, gir1.2-gtk-4.0, and gir1.2-adw-1 are installed"
+    )
+}
+
+fn run_privileged_helper(payload: &serde_json::Value) -> Result<(bool, String)> {
+    let helper = [
+        "/usr/libexec/linux-uninstaller-helper",
+        "/usr/local/libexec/linux-uninstaller-helper",
+    ]
+    .into_iter()
+    .find(|p| Path::new(p).exists())
+    .unwrap_or("/usr/libexec/linux-uninstaller-helper");
+
+    let mut child = Command::new("pkexec")
+        .arg(helper)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("failed to launch pkexec for privileged operation")?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let json = serde_json::to_vec(payload)?;
+        stdin.write_all(&json)?;
+    }
+    let out = child.wait_with_output()?;
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(stdout.trim()) {
+        let ok = v.get("ok").and_then(|b| b.as_bool()).unwrap_or(false);
+        let msg = v
+            .get("message")
+            .and_then(|m| m.as_str())
+            .unwrap_or("")
+            .to_string();
+        return Ok((ok, msg));
+    }
+    Ok((
+        out.status.success(),
+        if !stderr.trim().is_empty() {
+            stderr.trim().to_string()
+        } else {
+            format!("helper exited with status {}", out.status)
+        },
+    ))
 }
 
 fn main() -> Result<()> {
@@ -85,12 +174,28 @@ fn main() -> Result<()> {
         .init();
 
     let cli = Cli::parse();
+    let Some(command) = cli.command else {
+        let has_display =
+            std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some();
+        if has_display && launch_gui().is_ok() {
+            return Ok(());
+        }
+        Cli::command().print_help()?;
+        println!();
+        return Ok(());
+    };
+
+    if matches!(command, Commands::Gui) {
+        return launch_gui();
+    }
+
     let xdg = XdgPaths::detect();
     let mut db = Database::open(&xdg.db_path)
         .with_context(|| format!("failed to open database at {}", xdg.db_path.display()))?;
     let discovery = DiscoveryEngine::new();
 
-    match cli.command {
+    match command {
+        Commands::Gui => unreachable!(),
         Commands::Adapters => {
             let statuses = discovery.adapter_statuses();
             if cli.json {
@@ -308,6 +413,7 @@ fn main() -> Result<()> {
             complete,
             force,
             dry_run,
+            yes,
         } => {
             let mode = if force {
                 UninstallMode::Force
@@ -320,9 +426,9 @@ fn main() -> Result<()> {
             let engine = UninstallEngine::new();
             let plan = engine.plan(&app, mode)?;
 
-            if cli.json {
+            if !yes && cli.json {
                 println!("{}", serde_json::to_string_pretty(&plan)?);
-            } else {
+            } else if !yes {
                 println!(
                     "Removal Plan for {} ({}) [mode: {}]",
                     plan.app_name, plan.app_id, plan.mode
@@ -416,9 +522,175 @@ fn main() -> Result<()> {
                         println!("{msg}");
                     }
                 }
+            } else if yes {
+                if plan.is_blocked() {
+                    anyhow::bail!(
+                        "Blocked by safety policy: {}",
+                        plan.safety_blocked_reasons.join("; ")
+                    );
+                }
+                let mut messages = Vec::new();
+                let mut ok_all = true;
+                let mut freed_bytes = 0u64;
+
+                match app.method {
+                    InstallationMethod::AptDeb => {
+                        let pkg = app
+                            .package_id
+                            .clone()
+                            .context("missing APT package identifier")?;
+                        let purge = matches!(mode, UninstallMode::Complete);
+                        let (ok, msg) = run_privileged_helper(&serde_json::json!({
+                            "action": "remove_apt_package",
+                            "package": pkg,
+                            "purge": purge,
+                        }))?;
+                        ok_all &= ok;
+                        messages.push(msg);
+                    }
+                    InstallationMethod::Snap => {
+                        let pkg = app
+                            .package_id
+                            .clone()
+                            .context("missing Snap package identifier")?;
+                        let purge = matches!(mode, UninstallMode::Complete);
+                        let (ok, msg) = run_privileged_helper(&serde_json::json!({
+                            "action": "remove_snap_package",
+                            "package": pkg,
+                            "purge": purge,
+                        }))?;
+                        ok_all &= ok;
+                        messages.push(msg);
+                    }
+                    InstallationMethod::FlatpakSystem | InstallationMethod::FlatpakUser => {
+                        let pkg = app
+                            .package_id
+                            .clone()
+                            .context("missing Flatpak application ID")?;
+                        lu_safety::validate_package_identifier(&pkg)?;
+                        let scope_flag = if app.method == InstallationMethod::FlatpakSystem {
+                            "--system"
+                        } else {
+                            "--user"
+                        };
+                        let mut args = vec!["uninstall", "-y", scope_flag];
+                        if matches!(mode, UninstallMode::Complete) {
+                            args.push("--delete-data");
+                        }
+                        args.push(&pkg);
+                        let out = Command::new("flatpak").args(&args).output()?;
+                        if out.status.success() {
+                            messages.push(format!("Removed Flatpak '{pkg}'"));
+                        } else {
+                            ok_all = false;
+                            messages.push(String::from_utf8_lossy(&out.stderr).trim().to_string());
+                        }
+                    }
+                    InstallationMethod::AppImage
+                    | InstallationMethod::BrokenDesktopEntry
+                    | InstallationMethod::ManualArchive
+                    | InstallationMethod::TarZip
+                    | InstallationMethod::ShellScript
+                    | InstallationMethod::SourceCompiled
+                    | InstallationMethod::Portable => {
+                        let home = dirs::home_dir();
+                        for f in &plan.files_to_remove {
+                            let validated =
+                                lu_safety::validate_deletion_path(&f.path, home.as_deref())?;
+                            if !validated.exists() && std::fs::symlink_metadata(&validated).is_err()
+                            {
+                                continue;
+                            }
+                            let is_user_path = home
+                                .as_ref()
+                                .map(|h| validated.starts_with(h))
+                                .unwrap_or(false);
+                            if is_user_path {
+                                let meta = std::fs::symlink_metadata(&validated)?;
+                                if meta.file_type().is_symlink() || meta.is_file() {
+                                    std::fs::remove_file(&validated)?;
+                                } else if meta.is_dir() {
+                                    std::fs::remove_dir_all(&validated)?;
+                                }
+                                freed_bytes =
+                                    freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
+                                messages.push(format!("Removed {}", validated.display()));
+                            } else {
+                                let (ok, msg) = run_privileged_helper(&serde_json::json!({
+                                    "action": "remove_verified_path",
+                                    "path": validated,
+                                }))?;
+                                ok_all &= ok;
+                                if ok {
+                                    freed_bytes =
+                                        freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
+                                }
+                                messages.push(msg);
+                            }
+                        }
+                    }
+                    _ => {
+                        anyhow::bail!(
+                            "Automated execution for {} is not yet enabled; inspect the plan and use its native tool or --dry-run.",
+                            app.method.display_name()
+                        );
+                    }
+                }
+
+                // Clean verified user-owned XDG residuals on Complete/Force mode when primary removal succeeded
+                if ok_all && matches!(mode, UninstallMode::Complete | UninstallMode::Force) {
+                    let home = dirs::home_dir();
+                    for f in &plan.files_to_remove {
+                        let Some(h) = home.as_ref() else { continue };
+                        if !f.path.starts_with(h) {
+                            continue;
+                        }
+                        if let Ok(validated) = lu_safety::validate_deletion_path(&f.path, Some(h))
+                            && (validated.exists() || std::fs::symlink_metadata(&validated).is_ok())
+                        {
+                            let meta = std::fs::symlink_metadata(&validated)?;
+                            if meta.file_type().is_symlink() || meta.is_file() {
+                                let _ = std::fs::remove_file(&validated);
+                            } else if meta.is_dir() {
+                                let _ = std::fs::remove_dir_all(&validated);
+                            }
+                            freed_bytes = freed_bytes.saturating_add(f.size_logical.unwrap_or(0));
+                            messages.push(format!("Removed residual {}", validated.display()));
+                        }
+                    }
+                }
+
+                let status_label = if ok_all { "succeeded" } else { "failed" };
+                db.record_history(
+                    app.id.as_str(),
+                    &app.name,
+                    app.method.slug(),
+                    &mode.to_string(),
+                    status_label,
+                    freed_bytes,
+                    &messages.join(" | "),
+                )?;
+                if cli.json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "ok": ok_all,
+                            "status": status_label,
+                            "freed_bytes": freed_bytes,
+                            "messages": messages,
+                        }))?
+                    );
+                } else {
+                    for msg in &messages {
+                        println!("{msg}");
+                    }
+                }
+                if !ok_all {
+                    anyhow::bail!("uninstallation failed: {}", messages.join("; "));
+                }
             } else if !cli.json {
                 println!(
-                    "\nNo changes made. Pass --dry-run to record a dry-run preview; live privileged execution lands in Phase 2."
+                    "\nNo changes made. Pass --dry-run to preview safely or --yes to execute with Polkit authorization."
                 );
             }
         }
@@ -461,6 +733,24 @@ fn main() -> Result<()> {
                         e.app_name,
                         e.app_id,
                         e.summary
+                    );
+                }
+            }
+        }
+        Commands::Backups { limit } => {
+            let backups = db.list_backups(limit)?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&backups)?);
+            } else if backups.is_empty() {
+                println!("No backups recorded yet.");
+            } else {
+                for b in backups {
+                    println!(
+                        "{} | {} | {} | {}",
+                        b.created_at.format("%Y-%m-%d %H:%M"),
+                        b.id,
+                        b.app_id,
+                        b.manifest_path.display()
                     );
                 }
             }
