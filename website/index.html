@@ -9,6 +9,18 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Scroll Progress Beam -->
+  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+
+  <!-- Custom Precision Cursor (pointer: fine only) -->
+  <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
+  <div class="cursor-ring" id="cursorRing" aria-hidden="true">
+    <span class="cursor-label" id="cursorLabel"></span>
+  </div>
+
+  <!-- Cursor-reactive background spotlight -->
+  <div class="pointer-aura" id="pointerAura" aria-hidden="true"></div>
+
   <header class="topbar" id="topbar">
     <div class="container topbar-inner">
       <a href="#top" class="brand">
@@ -44,8 +56,11 @@
 
   <main id="top">
     <!-- Hero -->
-    <section class="hero">
-      <div class="container">
+    <section class="hero" id="hero">
+      <canvas class="hero-canvas" id="heroCanvas" aria-hidden="true"></canvas>
+      <div class="hero-orb orb-1" aria-hidden="true"></div>
+      <div class="hero-orb orb-2" aria-hidden="true"></div>
+      <div class="container hero-content">
         <div class="hero-eyebrow">
           <span class="status-dot"></span>
           <span>Open Source · Rust · GPL-3.0 · 100% Offline</span>
@@ -103,20 +118,20 @@
     <!-- Measured Metrics Strip -->
     <section class="metrics">
       <div class="container metrics-grid">
-        <div class="metric">
-          <div class="metric-value">2,964</div>
+        <div class="metric reveal">
+          <div class="metric-value" data-count="2964" data-format="comma">2,964</div>
           <div class="metric-label">Real records discovered in live Ubuntu 26.04 scan</div>
         </div>
-        <div class="metric">
-          <div class="metric-value">1.8 MB</div>
+        <div class="metric reveal">
+          <div class="metric-value" data-count="1.8" data-decimals="1" data-suffix=" MB">1.8 MB</div>
           <div class="metric-label">Stripped Debian package (target: &lt; 40 MB)</div>
         </div>
-        <div class="metric">
-          <div class="metric-value">11</div>
+        <div class="metric reveal">
+          <div class="metric-value" data-count="11">11</div>
           <div class="metric-label">Modular Rust workspace crates</div>
         </div>
-        <div class="metric">
-          <div class="metric-value">0</div>
+        <div class="metric reveal">
+          <div class="metric-value" data-count="0">0</div>
           <div class="metric-label">Cloud calls, telemetry, or root-GUI processes</div>
         </div>
       </div>

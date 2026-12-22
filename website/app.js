@@ -200,9 +200,23 @@ const SAFETY_TARGETS = {
   },
 };
 
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
+
 let releaseAssets = { deb: null, tar: null, sums: null };
 let typingTimer = null;
 
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function replaySwap(el) {
+  el.classList.remove("panel-swap");
+  void el.offsetWidth;
+  el.classList.add("panel-swap");
+}
+
+/* ---------- Terminal ---------- */
 function playTerminal(key) {
   const sample = TERMINAL_SAMPLES[key];
   const cmdEl = document.getElementById("termCmd");
@@ -213,6 +227,12 @@ function playTerminal(key) {
   cmdEl.textContent = "";
   outEl.textContent = "";
 
+  if (prefersReducedMotion) {
+    cmdEl.textContent = sample.cmd;
+    outEl.textContent = sample.out;
+    return;
+  }
+
   let i = 0;
   typingTimer = setInterval(() => {
     cmdEl.textContent += sample.cmd[i] || "";
@@ -221,8 +241,9 @@ function playTerminal(key) {
       clearInterval(typingTimer);
       typingTimer = null;
       outEl.textContent = sample.out;
+      replaySwap(outEl);
     }
-  }, 16);
+  }, 15);
 }
 
 function setupTerminal() {
@@ -241,15 +262,11 @@ function setupTerminal() {
     });
   });
   document.getElementById("replayBtn").addEventListener("click", () => playTerminal(current));
-  // Show initial output immediately on load for instant readability.
   document.getElementById("termCmd").textContent = TERMINAL_SAMPLES.scan.cmd;
   document.getElementById("termOut").textContent = TERMINAL_SAMPLES.scan.out;
 }
 
-function escapeHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
+/* ---------- Install Hub ---------- */
 function renderInstall(key) {
   const item = INSTALL_METHODS[key];
   const panel = document.getElementById("installPanel");
@@ -274,6 +291,7 @@ function renderInstall(key) {
       <a class="link-arrow" href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.ctaLabel)} →</a>
     </div>
   `;
+  replaySwap(panel);
 
   panel.querySelectorAll("[data-copy-target]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -282,7 +300,7 @@ function renderInstall(key) {
       try {
         await navigator.clipboard.writeText(target.textContent.trim().split("   #")[0]);
         const prev = btn.textContent;
-        btn.textContent = "Copied";
+        btn.textContent = "Copied ✓";
         setTimeout(() => { btn.textContent = prev; }, 1400);
       } catch {
         btn.textContent = "Select";
@@ -307,6 +325,7 @@ function setupInstallHub() {
   renderInstall("deb");
 }
 
+/* ---------- Modes ---------- */
 function renderMode(key) {
   const mode = MODES[key];
   const card = document.getElementById("modeCard");
@@ -322,6 +341,7 @@ function renderMode(key) {
         .join("")}
     </div>
   `;
+  replaySwap(card);
 }
 
 function setupModes() {
@@ -340,6 +360,7 @@ function setupModes() {
   renderMode("normal");
 }
 
+/* ---------- Safety Inspector ---------- */
 function renderVerdict(key) {
   const t = SAFETY_TARGETS[key];
   const card = document.getElementById("verdictCard");
@@ -351,6 +372,7 @@ function renderVerdict(key) {
     <p>${escapeHtml(t.reason)}</p>
     <div class="verdict-rule">${escapeHtml(t.rule)}</div>
   `;
+  replaySwap(card);
 }
 
 function setupSafetyInspector() {
@@ -365,6 +387,7 @@ function setupSafetyInspector() {
   renderVerdict("etc");
 }
 
+/* ---------- Theme ---------- */
 function setupThemeToggle() {
   const toggle = document.getElementById("themeToggle");
   const root = document.documentElement;
@@ -382,6 +405,293 @@ function setupThemeToggle() {
   });
 }
 
+/* ---------- Scroll Progress & Header Elevation ---------- */
+function setupScrollChrome() {
+  const bar = document.getElementById("scrollProgress");
+  const topbar = document.getElementById("topbar");
+  const update = () => {
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    bar.style.transform = `scaleX(${Math.min(1, Math.max(0, window.scrollY / max))})`;
+    topbar.classList.toggle("scrolled", window.scrollY > 12);
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  update();
+}
+
+/* ---------- Scroll Reveal + Animated Counters ---------- */
+function animateCounter(el) {
+  const target = parseFloat(el.dataset.count);
+  const decimals = parseInt(el.dataset.decimals || "0", 10);
+  const suffix = el.dataset.suffix || "";
+  const useComma = el.dataset.format === "comma";
+  if (prefersReducedMotion || target === 0) {
+    el.textContent = (useComma ? target.toLocaleString("en-US") : target.toFixed(decimals)) + suffix;
+    return;
+  }
+  const start = performance.now();
+  const dur = 1150;
+  function tick(now) {
+    const p = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    const val = target * eased;
+    el.textContent =
+      (useComma ? Math.round(val).toLocaleString("en-US") : val.toFixed(decimals)) + suffix;
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function setupScrollReveals() {
+  const targets = document.querySelectorAll(
+    ".bento-card, .phase, .install-hub, .mode-card, .verdict-card, .github-band, .table-wrap, .reveal, .section-head, .section > .container > h2, .section > .container > .kicker"
+  );
+  targets.forEach((el, idx) => {
+    if (!el.classList.contains("reveal")) el.classList.add("reveal");
+    if (el.matches(".bento-card, .phase, .metric")) {
+      const siblingIdx = Array.from(el.parentElement.children).indexOf(el);
+      el.style.setProperty("--delay", `${Math.min(siblingIdx, 5) * 65}ms`);
+    }
+    void idx;
+  });
+
+  if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+    targets.forEach((el) => el.classList.add("in-view"));
+    document.querySelectorAll("[data-count]").forEach(animateCounter);
+    return;
+  }
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("in-view");
+        const counter = entry.target.querySelector("[data-count]");
+        if (counter && !counter.dataset.done) {
+          counter.dataset.done = "1";
+          animateCounter(counter);
+        }
+        io.unobserve(entry.target);
+      });
+    },
+    { threshold: 0.14, rootMargin: "0px 0px -30px 0px" }
+  );
+
+  targets.forEach((el) => io.observe(el));
+}
+
+/* ---------- Custom Cursor, Magnetic Buttons & Aura ---------- */
+function setupCursorEffects() {
+  if (!hasFinePointer || prefersReducedMotion) return;
+
+  const dot = document.getElementById("cursorDot");
+  const ring = document.getElementById("cursorRing");
+  const label = document.getElementById("cursorLabel");
+  const aura = document.getElementById("pointerAura");
+
+  document.body.classList.add("custom-cursor-active");
+
+  let mx = window.innerWidth / 2;
+  let my = window.innerHeight / 2;
+  let rx = mx;
+  let ry = my;
+  let visible = false;
+  let isDown = false;
+
+  const getHoverLabel = (el) => {
+    if (!el) return "";
+    if (el.matches('[data-gh="deb"]')) return "DOWNLOAD";
+    if (el.matches(".copy-btn")) return "COPY";
+    if (el.matches(".shell-tab, .shell-replay")) return "RUN";
+    if (el.matches(".chip")) return "INSPECT";
+    if (el.matches(".mode-btn")) return "MODE";
+    if (el.matches(".gh-pill, [data-gh='repo'], a[href*='github.com']")) return "GITHUB";
+    if (el.matches(".install-tab")) return "SELECT";
+    return "";
+  };
+
+  window.addEventListener("pointermove", (e) => {
+    mx = e.clientX;
+    my = e.clientY;
+    if (!visible) {
+      visible = true;
+      dot.style.opacity = "1";
+      ring.style.opacity = "1";
+    }
+    aura.style.setProperty("--px", `${mx}px`);
+    aura.style.setProperty("--py", `${my}px`);
+
+    const interactive = e.target.closest("a, button, [role='tab'], .chip");
+    const lbl = getHoverLabel(interactive);
+    ring.classList.toggle("is-hover", Boolean(interactive) && !lbl);
+    ring.classList.toggle("is-labeled", Boolean(lbl));
+    label.textContent = lbl;
+  }, { passive: true });
+
+  window.addEventListener("pointerdown", (e) => {
+    isDown = true;
+    const ripple = document.createElement("span");
+    ripple.className = "cursor-ripple";
+    ripple.style.left = `${e.clientX}px`;
+    ripple.style.top = `${e.clientY}px`;
+    document.body.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 580);
+  });
+
+  window.addEventListener("pointerup", () => { isDown = false; });
+  document.addEventListener("mouseleave", () => {
+    visible = false;
+    dot.style.opacity = "0";
+    ring.style.opacity = "0";
+  });
+
+  function renderCursor() {
+    rx += (mx - rx) * 0.18;
+    ry += (my - ry) * 0.18;
+    const s = isDown ? 0.82 : 1;
+    dot.style.transform = `translate3d(${mx}px, ${my}px, 0) scale(${isDown ? 1.35 : 1})`;
+    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) scale(${s})`;
+    requestAnimationFrame(renderCursor);
+  }
+  requestAnimationFrame(renderCursor);
+
+  // Magnetic pull on key CTAs
+  document.querySelectorAll(".btn-primary, .btn-outline, .gh-pill, .icon-btn").forEach((el) => {
+    el.addEventListener("pointermove", (e) => {
+      const r = el.getBoundingClientRect();
+      const dx = (e.clientX - (r.left + r.width / 2)) * 0.18;
+      const dy = (e.clientY - (r.top + r.height / 2)) * 0.22;
+      el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    });
+    el.addEventListener("pointerleave", () => {
+      el.style.transform = "";
+    });
+  });
+}
+
+/* ---------- 3D Perspective Tilt + Specular Spotlight ---------- */
+function setupTiltCards() {
+  if (!hasFinePointer || prefersReducedMotion) return;
+  const selector = ".bento-card, .phase, .install-panel, .mode-card, .verdict-card, .github-band, .shell-frame";
+  document.querySelectorAll(selector).forEach((card) => {
+    card.classList.add("tilt-surface");
+    const isLarge = card.matches(".shell-frame, .github-band, .install-panel, .mode-card");
+    const maxTilt = isLarge ? 3.2 : 6.0;
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;
+      const py = (e.clientY - r.top) / r.height;
+      const rx = (0.5 - py) * maxTilt * 2;
+      const ry = (px - 0.5) * maxTilt * 2;
+      card.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+      card.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+      card.style.transform = `perspective(1000px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translate3d(0, -2px, 0)`;
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.transform = "";
+    });
+  });
+}
+
+/* ---------- Interactive Hero Particle Constellation Canvas ---------- */
+function setupHeroCanvas() {
+  const canvas = document.getElementById("heroCanvas");
+  const hero = document.getElementById("hero");
+  if (!canvas || !hero || prefersReducedMotion) return;
+
+  const ctx = canvas.getContext("2d");
+  let w = 0;
+  let h = 0;
+  let dpr = 1;
+  let points = [];
+  const pointer = { x: -9999, y: -9999, active: false };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = hero.clientWidth;
+    h = hero.clientHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const gap = w < 720 ? 54 : 46;
+    points = [];
+    for (let y = gap / 2; y < h; y += gap) {
+      for (let x = gap / 2; x < w; x += gap) {
+        points.push({ ox: x, oy: y, x, y, vx: 0, vy: 0 });
+      }
+    }
+  }
+
+  hero.addEventListener("pointermove", (e) => {
+    const r = hero.getBoundingClientRect();
+    pointer.x = e.clientX - r.left;
+    pointer.y = e.clientY - r.top;
+    pointer.active = true;
+  }, { passive: true });
+  hero.addEventListener("pointerleave", () => { pointer.active = false; });
+  window.addEventListener("resize", resize);
+  resize();
+
+  function accentRgb() {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim();
+    return raw || "28, 113, 216";
+  }
+
+  let frame = 0;
+  function draw() {
+    frame += 1;
+    ctx.clearRect(0, 0, w, h);
+    const rgb = accentRgb();
+    const isDark =
+      document.documentElement.getAttribute("data-theme") === "dark" ||
+      (!document.documentElement.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const baseAlpha = isDark ? 0.16 : 0.14;
+    const radius = 155;
+
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      let tx = p.ox;
+      let ty = p.oy + Math.sin(frame * 0.015 + p.ox * 0.012) * 2.2;
+
+      let proximity = 0;
+      if (pointer.active) {
+        const dx = p.ox - pointer.x;
+        const dy = p.oy - pointer.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < radius && dist > 0.1) {
+          proximity = 1 - dist / radius;
+          const push = proximity * proximity * 22;
+          tx += (dx / dist) * push;
+          ty += (dy / dist) * push;
+
+          // Connecting constellation line to pointer
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(pointer.x, pointer.y);
+          ctx.strokeStyle = `rgba(${rgb}, ${(proximity * 0.24).toFixed(3)})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      p.vx = (p.vx + (tx - p.x) * 0.12) * 0.78;
+      p.vy = (p.vy + (ty - p.y) * 0.12) * 0.78;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      const r = 1.2 + proximity * 1.9;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${rgb}, ${(baseAlpha + proximity * 0.62).toFixed(3)})`;
+      ctx.fill();
+    }
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+}
+
+/* ---------- GitHub Live Metadata ---------- */
 async function hydrateGitHub() {
   try {
     const repoRes = await fetch(`https://api.github.com/repos/${CONFIG.repo}`);
@@ -431,4 +741,9 @@ setupInstallHub();
 setupModes();
 setupSafetyInspector();
 setupThemeToggle();
+setupScrollChrome();
+setupScrollReveals();
+setupCursorEffects();
+setupTiltCards();
+setupHeroCanvas();
 hydrateGitHub();
